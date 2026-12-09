@@ -3,6 +3,7 @@
 .venv
 **/__pycache__
 reports
+runs
 bench_results.json
 BENCH_REPORT.md
 kaggle

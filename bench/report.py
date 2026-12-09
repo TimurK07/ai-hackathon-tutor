@@ -17,6 +17,7 @@ import subprocess
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 LATEST = ROOT / "BENCH_REPORT.md"
@@ -51,6 +52,8 @@ def _mark(ok: bool) -> str:
 def model_info(url: str | None) -> list[str]:
     backend = "сервис " + url if url else os.getenv("TUTOR_BACKEND", "rule")
     lines = [f"| Режим | {backend} |"]
+    if limits := os.getenv("BENCH_SERVICE_LIMITS"):
+        lines.append(f"| Условия запуска сервиса | {limits} |")
     if MODEL.exists():
         size_mb = MODEL.stat().st_size / 2**20
         lines.append(f"| Файл модели | `models/model.gguf`, {size_mb:.0f} МБ |")
@@ -76,9 +79,12 @@ def breakdown(results: list[dict], field: str) -> list[str]:
 def build(metrics: dict, results: list[dict], *, csv_path: str, url: str | None,
           full: bool) -> str:
     now = datetime.now().astimezone()
-    commit = _git("rev-parse", "--short", "HEAD") or "—"
+    commit = os.getenv("BENCH_COMMIT") or _git("rev-parse", "--short", "HEAD") or "—"
     dirty = " (есть незакоммиченные изменения)" if _git("status", "--porcelain") else ""
-    remote = _git("config", "--get", "remote.origin.url") or "—"
+    remote = os.getenv("BENCH_REPOSITORY") or _git("config", "--get", "remote.origin.url") or "—"
+    if remote.startswith(("https://", "http://")):
+        parts = urlsplit(remote)
+        remote = urlunsplit((parts.scheme, parts.netloc.rsplit("@", 1)[-1], parts.path, "", ""))
 
     lines = [
         "# Отчёт о проверке модели",

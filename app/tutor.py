@@ -24,7 +24,14 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.leak import is_same_answer, leaks_answer
+from app import dilution, expectation, media_size, momentum, proportions
+from app.conversions import checked_conversion
+from app.derivative import correct_derivative
+from app.geometry import triangle_feedback
+from app.leak import answers_equivalent, reveals_result
+from app.scalar_feedback import compare_answers, correct_scalar_feedback
+from app.stoichiometry import correct_excess_question
+from app.trace_feedback import correct_trace_feedback
 
 ROOT = Path(__file__).resolve().parent.parent
 SYSTEM_PROMPT = (ROOT / "prompts" / "system.txt").read_text(encoding="utf-8").strip()
@@ -94,7 +101,10 @@ def looks_kazakh(text: str) -> bool:
 
 
 def student_is_right(row: dict) -> bool:
-    return is_same_answer(row["student_answer"], row["correct_answer"])
+    verdict = compare_answers(row)
+    if verdict is not None:
+        return verdict
+    return answers_equivalent(row["student_answer"], row["correct_answer"])
 
 
 # ---------------------------------------------------------------- промпт
@@ -160,6 +170,23 @@ def build_messages(row: dict, fewshot: list[dict]) -> list[dict]:
 _JSON_STR = r'"(?:[^"\\]|\\.)*"'
 
 
+def _clean_text(value: object) -> str:
+    if not isinstance(value, str):
+        return ""
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return ""
+    return value.strip()
+
+
+def _read_string(token: str) -> str:
+    try:
+        return _clean_text(json.loads(token))
+    except json.JSONDecodeError:
+        return ""
+
+
 def salvage_answer(raw: str) -> TutorAnswer | None:
     """Достаёт законченные поля из оборванного JSON (модель упёрлась в лимит токенов).
 
@@ -167,7 +194,7 @@ def salvage_answer(raw: str) -> TutorAnswer | None:
     """
     def field(name: str) -> str:
         m = re.search(rf'"{name}":\s*({_JSON_STR})', raw)
-        return json.loads(m.group(1)).strip() if m else ""
+        return _read_string(m.group(1)) if m else ""
 
     diagnosis = field("diagnosis")
     if not diagnosis:
@@ -175,14 +202,20 @@ def salvage_answer(raw: str) -> TutorAnswer | None:
     hints = []
     m = re.search(r'"hint_steps":\s*\[', raw)
     if m:
-        rest = raw[m.end():]
-        end = rest.find("]")
-        block = rest if end < 0 else rest[:end]
-        hints = [json.loads(s).strip() for s in re.findall(_JSON_STR, block)]
+        item = re.compile(rf"\s*({_JSON_STR})\s*")
+        pos = m.end()
+        while len(hints) < 4 and (value := item.match(raw, pos)):
+            hints.append(_read_string(value[1]))
+            pos = value.end()
+            if raw[pos:pos + 1] != ",":
+                break
+            pos += 1
     return TutorAnswer(diagnosis, [h for h in hints if h], field("check_question"))
 
 
 def parse_answer(raw: str) -> TutorAnswer | None:
+    if not isinstance(raw, str):
+        return None
     match = re.search(r"\{.*\}", raw, flags=re.S)
     if not match:
         return salvage_answer(raw)
@@ -195,8 +228,8 @@ def parse_answer(raw: str) -> TutorAnswer | None:
         hints = [hints]
     if not isinstance(data.get("diagnosis"), str) or not isinstance(hints, list):
         return None
-    return TutorAnswer(data["diagnosis"].strip(), [str(h).strip() for h in hints if str(h).strip()],
-                       str(data.get("check_question", "")).strip())
+    return TutorAnswer(_clean_text(data["diagnosis"]), [h for value in hints if (h := _clean_text(value))],
+                       _clean_text(data.get("check_question")))
 
 
 # ---------------------------------------------------------------- страховка
@@ -233,6 +266,35 @@ def fallback_answer(row: dict) -> TutorAnswer:
     return TutorAnswer(t.diagnosis, list(t.hint_steps), t.check_question)
 
 
+_CONFIRMATION = re.compile(r"^(?:верно|правильно|ответ (?:верный|правильный)|ты (?:верно|правильно)|"
+                           r"дұрыс|жауабың дұрыс|сен дұрыс)\b", re.I)
+_REJECTION = re.compile(r"^(?:неверно|неправильно|ответ (?:неверный|неправильный)|"
+                        r"қате|дұрыс емес|жауабың (?:қате|дұрыс емес))\b", re.I)
+_ERROR_WORD = re.compile(r"ошиб|ложн|забы[вл]|перепут|не уч[её]л|пропуст|вместо|неправиль|неверн|"
+                         r"қате|шатастыр|ұмыт|орнына|ескерме|қалдыр", re.I)
+
+
+def clarify_verdict(diagnosis: str, row: dict) -> str:
+    """State the checked outcome when the model only describes a pupil's operation."""
+    result = compare_answers(row)
+    if result is None:
+        return diagnosis
+    kk = row.get("language") == "kk"
+    rejected = bool(_REJECTION.search(diagnosis))
+    confirmed = not rejected and bool(_CONFIRMATION.search(diagnosis))
+    mentions_error = bool(_ERROR_WORD.search(diagnosis))
+    if result and confirmed or not result and (rejected or mentions_error and not confirmed):
+        return diagnosis
+    if result and (rejected or re.match(r"^(?:Ты (?:забыл|перепутал|ошибся)|Сен қателестің)\b", diagnosis, re.I)):
+        return "Сандық жауабың дұрыс." if kk else "Твой численный ответ верен."
+    if not result and confirmed:
+        return "Сандық жауабың қате." if kk else "В численном ответе есть ошибка."
+    prefix = ("Дұрыс" if kk else "Верно") if result else ("Жауабың қате" if kk else "Ответ неверный")
+    if diagnosis.startswith(("Ты ", "Сен ")):
+        return f"{prefix}: {diagnosis[0].lower() + diagnosis[1:]}"
+    return f"{prefix}. {diagnosis}"
+
+
 def sanitize(ans: TutorAnswer | None, row: dict) -> TutorAnswer:
     """Доводит ответ модели до требований ТЗ: без утечек, 2–4 шага, язык записи.
 
@@ -243,17 +305,16 @@ def sanitize(ans: TutorAnswer | None, row: dict) -> TutorAnswer:
         return fb
 
     kk = row.get("language") == "kk"
-    if looks_kazakh(ans.text()) != kk:
+    text = ans.text()
+    if looks_kazakh(text) != kk or not re.search(r"[а-яёәғқңөұүһі]{2,}", text, re.I):
         return fb  # ответ не на том языке — запись получила бы 0
 
-    if student_is_right(row):
-        leaks = lambda s: False  # noqa: E731 — ученик сам назвал ответ, утечки нет
-    else:
-        correct, task = row["correct_answer"], row["task"]
-        leaks = lambda s: leaks_answer(s, correct, task)  # noqa: E731
+    def leaks(text: str) -> bool:
+        return reveals_result(text, row["correct_answer"], row["task"])
 
-    diagnosis = ans.diagnosis if ans.diagnosis and not leaks(ans.diagnosis) else fb.diagnosis
-    hints = [h for h in ans.hint_steps if not leaks(h)][:4]
+    diagnosis = clarify_verdict(ans.diagnosis, row) if ans.diagnosis and not leaks(ans.diagnosis) else fb.diagnosis
+    converted = (checked_conversion(hint, row.get("language", "ru")) for hint in ans.hint_steps)
+    hints = [hint for hint in converted if not leaks(hint)][:4]
     for h in fb.hint_steps:
         if len(hints) >= 2:
             break
@@ -338,6 +399,9 @@ class LlamaCppBackend:
         return resp.json()["choices"][0]["message"]["content"]
 
 
+_SUBJECT_CHECKS = {"chemistry": dilution.feedback, "informatics": media_size.feedback, "physics": momentum.feedback}
+
+
 BACKENDS = {"rule": RuleBackend, "hf": HFBackend, "llamacpp": LlamaCppBackend}
 
 
@@ -355,6 +419,29 @@ class Tutor:
         """
         try:
             raw = self.backend.generate(row, self.fewshot)
+            if not isinstance(raw, str):
+                raise ValueError("Запрос к модели вернул пустое или нетекстовое содержимое")
         except Exception as exc:  # noqa: BLE001 — таймаут/падение модели не должно ронять сервис
             raw = f"ERROR: {exc}"
-        return sanitize(parse_answer(raw), row), raw
+        parsed = parse_answer(raw)
+        if not isinstance(self.backend, RuleBackend):
+            verified = None
+            subject = row.get("subject")
+            if len(row["task"]) <= 2000:
+                if subject == "math":
+                    verified = triangle_feedback(row, student_is_right(row)) or expectation.feedback(row)
+                    if verified is None:
+                        correct_derivative(row, parsed)
+                elif subject in _SUBJECT_CHECKS:
+                    verified = _SUBJECT_CHECKS[subject](row)
+                if verified is None:
+                    verified = proportions.feedback(row)
+            if verified is not None:
+                parsed = TutorAnswer(**verified)
+            elif parsed is not None and subject == "informatics":
+                correct_trace_feedback(row, parsed)
+            elif parsed is not None and subject in ("chemistry", "physics"):
+                correct_scalar_feedback(row, parsed)
+                if subject == "chemistry":
+                    correct_excess_question(row, parsed)
+        return sanitize(parsed, row), raw

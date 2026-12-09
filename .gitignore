@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 .venv/
 bench_results.json
+reports/
 models/*
 !models/.gitkeep
 *.gguf

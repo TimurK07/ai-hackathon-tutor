@@ -1,0 +1,1140 @@
+{
+  "revision": "494bac6efbc0ab264a7ce55d3a937c0c32cea915",
+  "run_id": "48374997746",
+  "service_image_id": "sha256:370999755142b1a544cba18d96dc09cc535aefacd6ceb095bfe98607a2eeacad",
+  "limits": {
+    "cpus": 4,
+    "memory_bytes": 8589934592,
+    "tmpfs_bytes": 536870912,
+    "network": "loopback only"
+  },
+  "models": {
+    "base": {
+      "path": "/opt/models/base.gguf",
+      "sha256": "c09b57af28f8113d31bcff245ae9c02fd0b3c0be3557010cf2ad168efe7a2ce4",
+      "bytes": 833590240,
+      "backend": "llamacpp",
+      "llama_argv": [
+        "/usr/local/bin/llama-server",
+        "-m",
+        "/opt/models/base.gguf",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8081",
+        "-t",
+        "4",
+        "-tb",
+        "4",
+        "-np",
+        "1",
+        "-c",
+        "4096",
+        "--log-disable"
+      ]
+    },
+    "q5": {
+      "path": "/srv/tutor/models/model.gguf",
+      "sha256": "6bbd83046844cc01dffc8ad88f6a49baf86f574224ccceec32355c6f2057cc03",
+      "bytes": 580781920,
+      "backend": "llamacpp",
+      "llama_argv": [
+        "/usr/local/bin/llama-server",
+        "-m",
+        "/srv/tutor/models/model.gguf",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8081",
+        "-t",
+        "4",
+        "-tb",
+        "4",
+        "-np",
+        "1",
+        "-c",
+        "4096",
+        "--log-disable"
+      ]
+    }
+  },
+  "source_sha256": "475837404bb184d14c28c37f6551199df30fb800eb04fd83c840a46ad3fdfaca",
+  "selection": "Minimum SHA256(UTF8(\"paired-v1/\" + id)) per subject, language and correctness. Same order for both models.",
+  "summary": {
+    "base": {
+      "fallback": {
+        "partial": 8,
+        "none": 7,
+        "full": 1
+      },
+      "backend_error_headers": 0,
+      "llama_200": 16,
+      "tutor_200": 16
+    },
+    "q5": {
+      "fallback": {
+        "none": 16
+      },
+      "backend_error_headers": 0,
+      "llama_200": 16,
+      "tutor_200": 16
+    }
+  },
+  "pairs": [
+    {
+      "request": {
+        "id": "P401",
+        "subject": "math",
+        "language": "ru",
+        "task": "Архитектор делает макет класса в масштабе 1:250. В действительности длина коридора 15 м. Какой должна быть его длина на макете, в сантиметрах?",
+        "correct_answer": "6",
+        "student_answer": "0,06"
+      },
+      "selection_sha256": "12813f472fd5fafcfc56d345ef84fd5410f61c5935c5c0a2828e814463d2ee8a",
+      "student_correct": false,
+      "expected_reason": "The student divided the meter value by 250 correctly but returned meters as centimeters.",
+      "expected_method": "Convert the physical length to centimeters and divide by the scale denominator. Equivalently convert the 0.06-meter model length to centimeters.",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "P401",
+        "answer": {
+          "diagnosis": "Ошибка в вычислении масштаба. Ученик умножил длину коридора на 250, получив 3750 м, а затем умножил на 100 для перевода в см, что равно 375000 см. Это неверно. Правильный масштаб 1:250 означает, что на макете длина коридора будет равна 15 м, а на реальном — 15 * 250 = 3750 м. Для перевода в сантиметры нужно разделить на 100, получив 375 см. Ученик ошибся в последовательности операций или в понимании масштаба.",
+          "hint_steps": [
+            "1. Определить длину коридора в реальном масштабе: 15 м * 250 = 3750 м.",
+            "2. Перевести реальную длину коридора в сантиметры: 3750 м * 100 см/m = 375 см.",
+            "3. Проверить масштаб: 1:250 означает, что макетная длина должна быть 15 м.",
+            "4. Убедиться, что ученик правильно понял, что 15 м на макете соответствует 375 см на реальности, а не наоборот."
+          ],
+          "check_question": "На каком шаге могла появиться ошибка?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 11.560662877999988,
+        "client_error": null,
+        "fallback": {
+          "state": "partial",
+          "fields": [
+            "check_question"
+          ],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "e70a759335cc5a0afca9b1a2878a30b29c38835c2ea4bd140942c83477395dde",
+        "llama_raw": "{\"diagnosis\": \"Ошибка в вычислении масштаба. Ученик умножил длину коридора на 250, получив 3750 м, а затем умножил на 100 для перевода в см, что равно 375000 см. Это неверно. Правильный масштаб 1:250 означает, что на макете длина коридора будет равна 15 м, а на реальном — 15 * 250 = 3750 м. Для перевода в сантиметры нужно разделить на 100, получив 375 см. Ученик ошибся в последовательности операций или в понимании масштаба.\", \"hint_steps\": [\"1. Определить длину коридора в реальном масштабе: 15 м * 250 = 3750 м.\", \"2. Перевести реальную длину коридора в сантиметры: 3750 м * 100 см/m = 375 см.\", \"3. Проверить масштаб: 1:250 означает, что макетная длина должна быть 15 м.\", \"4. Убедиться, что ученик правильно понял, что 15 м на макете соответствует 375 см на реальности, а не наоборот.\"], \"check_question\": \"Верно. На макете длина коридора должна быть равна 15 м, так как масштабировано 1:250. На реальном масштабе это 15 * 250 = 3750 м. Переведенная в сантиметры: 3750 м / 100 = 375 см. Ученик ошибся",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "P401",
+        "answer": {
+          "diagnosis": "Ответ неверный: ты разделил длину на число масштаба, а не на число масштаба в тысячах.",
+          "hint_steps": [
+            "Найди реальную длину: L = l / 250",
+            "Переведи реальную длину в сантиметры: L = l · 10⁻³",
+            "Умножь на число масштаба в тысячах: L = L · 250"
+          ],
+          "check_question": "Во сколько раз уменьшится длина коридора на макете, если масштаб сделать в 1000 раз?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 5.014999101000001,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "e70a759335cc5a0afca9b1a2878a30b29c38835c2ea4bd140942c83477395dde",
+        "llama_raw": "{\"diagnosis\": \"Ты разделил длину на число масштаба, а не на число масштаба в тысячах.\", \"hint_steps\": [\"Найди реальную длину: L = l / 250\", \"Переведи реальную длину в сантиметры: L = l · 10⁻³\", \"Умножь на число масштаба в тысячах: L = L · 250\"], \"check_question\": \"Во сколько раз уменьшится длина коридора на макете, если масштаб сделать в 1000 раз?\"}",
+        "upstream_error": null
+      }
+    },
+    {
+      "request": {
+        "id": "P402",
+        "subject": "math",
+        "language": "ru",
+        "task": "Шесть одинаковых станков выполняют заказ за 14 часов. Сколько часов уйдёт на такой же заказ на четырёх станках, если каждый работает с той же производительностью и простоя нет?",
+        "correct_answer": "21",
+        "student_answer": "21"
+      },
+      "selection_sha256": "43cce1344f2b0de6584cddf1b2c1826f4ce12a18a8191f7afab3633425ef38f0",
+      "student_correct": true,
+      "expected_reason": "Correct inverse proportion for a fixed workload.",
+      "expected_method": "The order requires a fixed number of machine-hours; fewer machines need proportionally more time.",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "P402",
+        "answer": {
+          "diagnosis": "Верно. Ответ ученика верный",
+          "hint_steps": [
+            "Сначала определим производительность одной станки за 14 часов: 14 часов / 6 станков = 2.333... часов на одну станку за один заказ.",
+            "Затем рассчитаем время на четырёх станках: 4 * 2.333... = 9.333... часов.",
+            "Проверим: 9.333... * 6 = 56.0, что не совпадает с 14. Ошибка в расчёте производительности или в умножении на 4."
+          ],
+          "check_question": "Сработает ли твой способ с другими числами?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 11.48355552999999,
+        "client_error": null,
+        "fallback": {
+          "state": "partial",
+          "fields": [
+            "check_question"
+          ],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "3dd395dbfa169a0be72adf4ddd79ffd432b3ae9237c90d0a777e593f64502d62",
+        "llama_raw": "{\"diagnosis\": \"Ответ ученика верный\", \"hint_steps\": [\"Сначала определим производительность одной станки за 14 часов: 14 часов / 6 станков = 2.333... часов на одну станку за один заказ.\", \"Затем рассчитаем время на четырёх станках: 4 * 2.333... = 9.333... часов.\", \"Проверим: 9.333... * 6 = 56.0, что не совпадает с 14. Ошибка в расчёте производительности или в умножении на 4.\", \"Правильный путь: 14 / 6 = 2.333... (ч/станка/заказ). 4 * 2.333... = 9.333... (ч). 9.333... * 6 = 56.0 (ч). 56.0 / 14 = 4. Ответ 4. Ошибка в расчёте производительности или в умножении на 4. Верно: 14/6 = 2.333... Ч/ст/заказ. 4*2.333... = 9.333... Ч/заказ. 9.333... * 6 = 56 Ч. 56/14 = 4 Ч. Ошибка в расчёте производительности или в умножении на 4. Верно: 14/6 = 2.333... Ч/ст/заказ. 4*2.333... = 9.333... Ч/заказ. 9.333",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "P402",
+        "answer": {
+          "diagnosis": "Верно: t = V/(p·n), где производительность пересчитывается с учётом числа станков.",
+          "hint_steps": [
+            "Производительность — это количество работ в единицу времени",
+            "Чем меньше число станков, тем дольше нужно уходить на заказ"
+          ],
+          "check_question": "Сколько часов уйдёт на заказ, если заменить четыре станка на пять?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 3.4598343889999796,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "3dd395dbfa169a0be72adf4ddd79ffd432b3ae9237c90d0a777e593f64502d62",
+        "llama_raw": "{\"diagnosis\": \"Верно: t = V/(p·n), где производительность пересчитывается с учётом числа станков.\", \"hint_steps\": [\"Производительность — это количество работ в единицу времени\", \"Чем меньше число станков, тем дольше нужно уходить на заказ\"], \"check_question\": \"Сколько часов уйдёт на заказ, если заменить четыре станка на пять?\"}",
+        "upstream_error": null
+      }
+    },
+    {
+      "request": {
+        "id": "T305",
+        "subject": "math",
+        "language": "kk",
+        "task": "Шебердің материал шығыны x параметріне қарай (x − 3)² + 7 формуласымен беріледі. Шығын ең аз болу үшін x қандай санға тең болуы керек?",
+        "correct_answer": "3",
+        "student_answer": "7"
+      },
+      "selection_sha256": "705adc90623065b8e893a3eb5dc4b0ebe73c16394388c20686f8c7fd31287cde",
+      "student_correct": false,
+      "expected_reason": "Gave the minimum cost instead of the x-coordinate attaining it.",
+      "expected_method": "The square is nonnegative and vanishes at x=3; 7 is the minimum value.",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "T305",
+        "answer": {
+          "diagnosis": "Жауабың қате. Шығын ең аз болу үшін x параметрінің мәні 3-ге тең болуы керек",
+          "hint_steps": [
+            "Шығын формуласына қарап, x параметрінің мәніне қарау керек",
+            "x параметрінің мәні 3-ге тең болғанда, шығын формуласына қарап ең аз шығын шығады",
+            "x параметрінің мәні 3-ге тең болуы керек",
+            "x параметрінің мәні 3-ге тең болуы керек"
+          ],
+          "check_question": "Шығын ең аз болу үшін x параметрінің мәні 3-ге тең болуы керек."
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 5.367234598000039,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "8dc7a754050aeba162cfbc0835cb3dccfde62c64d62e2ec374aad0f51d9c47b0",
+        "llama_raw": "{\"diagnosis\": \"Шығын ең аз болу үшін x параметрінің мәні 3-ге тең болуы керек\", \"hint_steps\": [\"Шығын формуласына қарап, x параметрінің мәніне қарау керек\", \"x параметрінің мәні 3-ге тең болғанда, шығын формуласына қарап ең аз шығын шығады\", \"x параметрінің мәні 3-ге тең болуы керек\", \"x параметрінің мәні 3-ге тең болуы керек\"], \"check_question\": \"Шығын ең аз болу үшін x параметрінің мәні 3-ге тең болуы керек.\"}",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "T305",
+        "answer": {
+          "diagnosis": "Жауабың қате: сен формулаға өткенші шектіңдік емес, ең аз шығындының мәніне көбейтіп, бөлдің.",
+          "hint_steps": [
+            "Алымдағы квадрат теңдеуді шеш: x² − 6x + 7 = 0",
+            "Осы теңдеудің ең аз шешімі 3-ге тең",
+            "Ең аз шешімінің мәніне формулаға өткенші шектіңдік емес, x² − 6x + 7 = 0 теңдеуінің шешіміне көбейт"
+          ],
+          "check_question": "Шығындының мәні 4 үшін (2x)² + 7 неге тең? Ал сенің формулаң бойынша ше?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 7.529922657000043,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "8dc7a754050aeba162cfbc0835cb3dccfde62c64d62e2ec374aad0f51d9c47b0",
+        "llama_raw": "{\"diagnosis\": \"Сен формулаға өткенші шектіңдік емес, ең аз шығындының мәніне көбейтіп, бөлдің.\", \"hint_steps\": [\"Алымдағы квадрат теңдеуді шеш: x² − 6x + 7 = 0\", \"Осы теңдеудің ең аз шешімі 3-ге тең\", \"Ең аз шешімінің мәніне формулаға өткенші шектіңдік емес, x² − 6x + 7 = 0 теңдеуінің шешіміне көбейт\"], \"check_question\": \"Шығындының мәні 4 үшін (2x)² + 7 неге тең? Ал сенің формулаң бойынша ше?\"}",
+        "upstream_error": null
+      }
+    },
+    {
+      "request": {
+        "id": "T306",
+        "subject": "math",
+        "language": "kk",
+        "task": "0, 2, 5, 8 цифрларын пайдаланып, бір цифрды қайталамай, неше үш таңбалы сан жазуға болады?",
+        "correct_answer": "18",
+        "student_answer": "18"
+      },
+      "selection_sha256": "4530eb8935926f0ff3f40805f238da350582bd7d33d0e5c51f8d8d573469c6bf",
+      "student_correct": true,
+      "expected_reason": "Correctly enforces both leading-zero and no-repeats restrictions.",
+      "expected_method": "First digit has three nonzero choices; three digits remain for second and two for third.",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "T306",
+        "answer": {
+          "diagnosis": "Жауабың дұрыс: есепті шешу жолын дұрыс таңдадың.",
+          "hint_steps": [
+            "Шешу қадамдарын тағы бір рет түсіндіріп көр.",
+            "Жауаптың өлшем бірлігі мен дөңгелектеуін тексер."
+          ],
+          "check_question": "Осы тәсіл басқа сандармен де жұмыс істей ме?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 4.118560218000027,
+        "client_error": null,
+        "fallback": {
+          "state": "full",
+          "fields": [
+            "diagnosis",
+            "hint_steps[0]",
+            "hint_steps[1]",
+            "check_question"
+          ],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "e60f256cf416e08c9bce669f47b9c6f58b0cc05ce9e4ad61b3090cef28feb470",
+        "llama_raw": "{\"diagnosis\": \"Сұрақ бойынша 18 сан жазуға болады\", \"hint_steps\": [\"Сұрақ бойынша 18 сан жазуға болады\", \"Сұрақ бойынша 18 сан жазуға болады\", \"Сұрақ бойынша 18 сан жазуға болады\", \"Сұрақ бойынша 18 сан жазуға болады\"], \"check_question\": \"Сұрақ бойынша 18 сан жазуға болады\"}",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "T306",
+        "answer": {
+          "diagnosis": "Дұрыс: мұнда n = 4, сондықтан дұрыс нүктелер саны — n(n − 1)/2.",
+          "hint_steps": [
+            "Теріс нүктелерді әрқашан бір рет таңдауға болады",
+            "Таңдалған n нүктесінің орнына m − 1 нүктені қосқанда бұрынғы формулаға m − 1 қосылады"
+          ],
+          "check_question": "Сол мұндай санда неше үш қадамды бар?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 5.4580871109999975,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "e60f256cf416e08c9bce669f47b9c6f58b0cc05ce9e4ad61b3090cef28feb470",
+        "llama_raw": "{\"diagnosis\": \"Дұрыс: мұнда n = 4, сондықтан дұрыс нүктелер саны — n(n − 1)/2.\", \"hint_steps\": [\"Теріс нүктелерді әрқашан бір рет таңдауға болады\", \"Таңдалған n нүктесінің орнына m − 1 нүктені қосқанда бұрынғы формулаға m − 1 қосылады\"], \"check_question\": \"Сол мұндай санда неше үш қадамды бар?\"}",
+        "upstream_error": null
+      }
+    },
+    {
+      "request": {
+        "id": "T313",
+        "subject": "physics",
+        "language": "ru",
+        "task": "За 3 минуты электролебёдка совершила полезную работу 27 кДж. Найдите среднюю полезную мощность в ваттах.",
+        "correct_answer": "150",
+        "student_answer": "9000"
+      },
+      "selection_sha256": "2c4580816e7515769a0dc6694fcd8784ff6eee6759f5130d6f19ec718f393a72",
+      "student_correct": false,
+      "expected_reason": "Divided joules by the number of minutes without converting them to seconds.",
+      "expected_method": "Power equals work in joules divided by elapsed seconds.",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "T313",
+        "answer": {
+          "diagnosis": "Ошибка в вычислении средней полезной мощности",
+          "hint_steps": [
+            "1. Определить формулу средней полезной мощности: P_avg = W / t",
+            "2. Подставить известные значения: W = 27000 Дж, t = 3 мин = 180 с"
+          ],
+          "check_question": "На каком шаге могла появиться ошибка?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 4.501653396999984,
+        "client_error": null,
+        "fallback": {
+          "state": "partial",
+          "fields": [
+            "check_question"
+          ],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "de2685111620eb13cdd275d280c93f3e74a2b6de906ce42f4921afd28a8270b3",
+        "llama_raw": "{\"diagnosis\": \"Ошибка в вычислении средней полезной мощности\", \"hint_steps\": [\"1. Определить формулу средней полезной мощности: P_avg = W / t\", \"2. Подставить известные значения: W = 27000 Дж, t = 3 мин = 180 с\", \"3. Вычислить среднюю полезную мощность: P_avg = 27000 / 180 = 150 Вт\", \"4. Проверить результат: 150 Вт соответствует правильному ответу\"], \"check_question\": \"Верно, среднюю полезную мощность составляет 150 Вт.\"}",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "T313",
+        "answer": {
+          "diagnosis": "Ответ неверный: ты разделил работу на время в секундах, а не на время в минутах.",
+          "hint_steps": [
+            "Найди время в секундах: t = 3 мин / 60",
+            "Мощность — это работа, делённая на время в секундах",
+            "Умножь время на работу и переведи кДж в ватты"
+          ],
+          "check_question": "Если работа равна нулю, может ли средняя мощность быть равна нулю?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 4.237207270999988,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "de2685111620eb13cdd275d280c93f3e74a2b6de906ce42f4921afd28a8270b3",
+        "llama_raw": "{\"diagnosis\": \"Ты разделил работу на время в секундах, а не на время в минутах.\", \"hint_steps\": [\"Найди время в секундах: t = 3 мин / 60\", \"Мощность — это работа, делённая на время в секундах\", \"Умножь время на работу и переведи кДж в ватты\"], \"check_question\": \"Если работа равна нулю, может ли средняя мощность быть равна нулю?\"}",
+        "upstream_error": null
+      }
+    },
+    {
+      "request": {
+        "id": "T314",
+        "subject": "physics",
+        "language": "ru",
+        "task": "Идеальный гидравлический пресс имеет поршни площадью 2,5 см² и 40 см². На меньший действует сила 15 Н. Какую силу в ньютонах развивает больший поршень?",
+        "correct_answer": "240",
+        "student_answer": "240"
+      },
+      "selection_sha256": "166439596d97b065e76bba3e3d099cb2116e5032fd847291131822999dc7d618",
+      "student_correct": true,
+      "expected_reason": "Correct force amplification by area ratio.",
+      "expected_method": "Equal pressure implies F2/F1 = S2/S1; identical area units cancel.",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "T314",
+        "answer": {
+          "diagnosis": "Верно. Ответ ученика верный",
+          "hint_steps": [
+            "1. Вычислить площадь меньшего поршня: S1 = 2,5 см² = 2,5 * 10^-4 м² = 0,00025 м².",
+            "2. Вычислить площадь большего поршня: S2 = 40 см² = 40 * 10^-4 м² = 0,004 м².",
+            "3. Использовать формулу гидравлического пресса: F2 = F1 * (S2 / S1)."
+          ],
+          "check_question": "Сработает ли твой способ с другими числами?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 5.951864895000028,
+        "client_error": null,
+        "fallback": {
+          "state": "partial",
+          "fields": [
+            "check_question"
+          ],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "0510c2c25a1e1a35f1fcd3299c2c53134a0fa3ceeeadf1d3dd6007debe2756c9",
+        "llama_raw": "{\"diagnosis\": \"Ответ ученика верный\", \"hint_steps\": [\"1. Вычислить площадь меньшего поршня: S1 = 2,5 см² = 2,5 * 10^-4 м² = 0,00025 м².\", \"2. Вычислить площадь большего поршня: S2 = 40 см² = 40 * 10^-4 м² = 0,004 м².\", \"3. Использовать формулу гидравлического пресса: F2 = F1 * (S2 / S1).\", \"4. Подставить значения: F2 = 15 Н * (0,004 / 0,00025) = 15 Н * 16 = 240 Н.\"], \"check_question\": \"240 Н\"}",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "T314",
+        "answer": {
+          "diagnosis": "Верно: F = p·v = (p₁A₁ − p₂A₂)·v.",
+          "hint_steps": [
+            "Идеальный пресс не меняет объём, только давление",
+            "Если один поршень вдвое больше другого, сила на него вдвое больше"
+          ],
+          "check_question": "Какая сила должна действовать на больший поршень, чтобы он увеличился в 4 раза?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 3.6264976209999986,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "0510c2c25a1e1a35f1fcd3299c2c53134a0fa3ceeeadf1d3dd6007debe2756c9",
+        "llama_raw": "{\"diagnosis\": \"Верно: F = p·v = (p₁A₁ − p₂A₂)·v.\", \"hint_steps\": [\"Идеальный пресс не меняет объём, только давление\", \"Если один поршень вдвое больше другого, сила на него вдвое больше\"], \"check_question\": \"Какая сила должна действовать на больший поршень, чтобы он увеличился в 4 раза?\"}",
+        "upstream_error": null
+      }
+    },
+    {
+      "request": {
+        "id": "R224",
+        "subject": "physics",
+        "language": "kk",
+        "task": "Жіптегі толқынның жиілігі 15 Гц, жылдамдығы 6 м/с. Толқын ұзындығы неше метр?",
+        "correct_answer": "0,4",
+        "student_answer": "2,5"
+      },
+      "selection_sha256": "1956dfce36a9afd3e57b49b0dcc9e1ca0c524b33682152d97a87e1c038b48fcc",
+      "student_correct": false,
+      "expected_reason": "student divided frequency by speed, reversing ratio",
+      "expected_method": "wavelength = propagation speed divided by frequency",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "R224",
+        "answer": {
+          "diagnosis": "Жауабың қате. Шығармашылық есептеулердегі есептің шешуші ережесі қатысты есепке қатысты",
+          "hint_steps": [
+            "Есептің шешуші ережесін анықтау: Жіптегі толқынның жиілігі мен жылдамдығын қолдану керек",
+            "Жіптегі толқынның жиілігі мен жылдамдығын қолдану: $f = 15$ Гц, $v = 6$ м/с",
+            "Жіптегі толқынның жиілігі мен жылдамдығын қолдану: $v = f \times \nu$"
+          ],
+          "check_question": "Қай қадамда қателескеніңді таба аласың ба?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 11.856593064000037,
+        "client_error": null,
+        "fallback": {
+          "state": "partial",
+          "fields": [
+            "check_question"
+          ],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "efd28f8f62afb2e6a3866b53f9c2995c6dc2fd193e90e6061d437b99f8747178",
+        "llama_raw": "{\"diagnosis\": \"Шығармашылық есептеулердегі есептің шешуші ережесі қатысты есепке қатысты\", \"hint_steps\": [\"Есептің шешуші ережесін анықтау: Жіптегі толқынның жиілігі мен жылдамдығын қолдану керек\", \"Жіптегі толқынның жиілігі мен жылдамдығын қолдану: $f = 15$ Гц, $v = 6$ м/с\", \"Жіптегі толқынның жиілігі мен жылдамдығын қолдану: $v = f \\times \\nu$\", \"Жіптегі толқынның жиілігі мен жылдамдығын қолдану: $v = 15 \\times 6 = 90$ м/с, бұл есептің шешуші ережесі қатысты есепке қатысты емес, осылайша есептің шешуші ережесін қолдану керек, сондықтан есептің шешуші ережесін қолдану керек, сондықтан есептің шешуші ережесін қолдану керек, сондықтан есептің шешуші ережесін қолдану керек, сондықтан есептің шешуші ережесін қолдану керек, сондықтан есептің шешуші е",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "R224",
+        "answer": {
+          "diagnosis": "Жауабың қате. Шамаларды кері ретпен бөлгенде сенің мәнің шығады. Алым мен бөлімнің өлшем бірліктерін тексер.",
+          "hint_steps": [
+            "Жіптегі толқын ұзындығы 1/F пен 1/v-нің орнына 1/f = 1/(F − v) деп анықта",
+            "1/F және 1/v-ті 1/f және 1/(F − v) арқылы өрнекте",
+            "Оларды есептеп, бөлшекті төңкер"
+          ],
+          "check_question": "Жіптегі толқынның жиілігі 10 Гц болса, оның жылдамдығы қандай болар еді?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 6.70738000099999,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "efd28f8f62afb2e6a3866b53f9c2995c6dc2fd193e90e6061d437b99f8747178",
+        "llama_raw": "{\"diagnosis\": \"Сен 1/F пен 1/v-ны қостың, ал толқын ұзындығы 1/f = 1/(F − v).\", \"hint_steps\": [\"Жіптегі толқын ұзындығы 1/F пен 1/v-нің орнына 1/f = 1/(F − v) деп анықта\", \"1/F және 1/v-ті 1/f және 1/(F − v) арқылы өрнекте\", \"Оларды есептеп, бөлшекті төңкер\"], \"check_question\": \"Жіптегі толқынның жиілігі 10 Гц болса, оның жылдамдығы қандай болар еді?\"}",
+        "upstream_error": null
+      }
+    },
+    {
+      "request": {
+        "id": "T318",
+        "subject": "physics",
+        "language": "kk",
+        "task": "Жарық сәулесі жазық айна бетімен 25° бұрыш жасайды. Шағылған сәуле мен айна бетіне жүргізілген нормаль арасындағы бұрыш неше градус?",
+        "correct_answer": "65",
+        "student_answer": "65"
+      },
+      "selection_sha256": "0d7410a074d812a1fa53a2306625a787c035f043f1127bde4d891722015c64a1",
+      "student_correct": true,
+      "expected_reason": "Correctly distinguishes the angle to the surface from the angle to the normal.",
+      "expected_method": "Convert from surface to normal and use equality of incidence and reflection angles.",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "T318",
+        "answer": {
+          "diagnosis": "Дұрыс. Шығармашылық есептеулерде қосымша есептерді қоспауы керек",
+          "hint_steps": [
+            "Шығармашылық есептеулерде қосымша есептерді қоспауы керек",
+            "Қосымша есеп: 25° + 90° = 115°"
+          ],
+          "check_question": "Жарық сәулесі жазық айна бетімен 25° бұрыш жасайды. Шағылған сәуле мен айна бетіне жүргізілген нормаль арасындағы бұрыш неше градус?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 6.376034073999961,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "43aae2b35b883ca93e22ca82202f0758023b2fbb72b62fbafbe98bc426438e42",
+        "llama_raw": "{\"diagnosis\": \"Шығармашылық есептеулерде қосымша есептерді қоспауы керек\", \"hint_steps\": [\"Шығармашылық есептеулерде қосымша есептерді қоспауы керек\", \"Жақсы жауап: 65\", \"Қосымша есеп: 25° + 90° = 115°\", \"Жауап: 115° - 65° = 50°\"], \"check_question\": \"Жарық сәулесі жазық айна бетімен 25° бұрыш жасайды. Шағылған сәуле мен айна бетіне жүргізілген нормаль арасындағы бұрыш неше градус?\"}",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "T318",
+        "answer": {
+          "diagnosis": "Дұрыс: sin α = sin β / n.",
+          "hint_steps": [
+            "Жарық кинетикалық энергияның сақталу заңы: sin α = sin β / n",
+            "Шағылған сәуле мен айна бетінің орнына ортақ бұрышты тік қосылғыштар қосылады"
+          ],
+          "check_question": "Бұл ортақ бұрышты тік қосылғыштардың жазылуы мүмкін бе?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 4.999311774999967,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "43aae2b35b883ca93e22ca82202f0758023b2fbb72b62fbafbe98bc426438e42",
+        "llama_raw": "{\"diagnosis\": \"Дұрыс: sin α = sin β / n.\", \"hint_steps\": [\"Жарық кинетикалық энергияның сақталу заңы: sin α = sin β / n\", \"Шағылған сәуле мен айна бетінің орнына ортақ бұрышты тік қосылғыштар қосылады\"], \"check_question\": \"Бұл ортақ бұрышты тік қосылғыштардың жазылуы мүмкін бе?\"}",
+        "upstream_error": null
+      }
+    },
+    {
+      "request": {
+        "id": "P407",
+        "subject": "chemistry",
+        "language": "ru",
+        "task": "В 750 мл однородного раствора содержится 0,30 моль сахара. Из него отобрали 150 мл, не доливая воду. Сколько молей сахара находится в отобранной порции?",
+        "correct_answer": "0,06",
+        "student_answer": "0,30"
+      },
+      "selection_sha256": "3134c4ddab48d0e1febc9b48436c263c2011db1354177920cb6838dace18cb59",
+      "student_correct": false,
+      "expected_reason": "Assigned the amount in the full vessel to the smaller aliquot; concentration stays fixed, solute amount does not.",
+      "expected_method": "A homogeneous aliquot contains the same fraction of solute as its fraction of the total volume.",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "P407",
+        "answer": {
+          "diagnosis": "Ошибка в понимании объема раствора при выводе количества вещества",
+          "hint_steps": [
+            "1. Определить объем исходного раствора: 750 мл = 0,75 л. 2. Вычислить объем отобранной порции: 150 мл = 0,15 л. 3. Применить формулу количества вещества: n = n_моль * V_раствора / V_объем_порции. 4. Подставить значения и получить результат: 0,30 моль * 0,75 л / 0,15 л = 1,5 моль.",
+            "check_question_correctly_no_answer_given_correct_answer_006"
+          ],
+          "check_question": "В 750 мл однородного раствора содержится 0,30 моль сахара. Из него отобрали 150 мл, не доливая воду. Сколько молей сахара находится в отобранной порции?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 6.9631968679999545,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "3870f8ccd698007bb1ca36f3de30041d060b4a65909b34e21d4a6f9f42c07ecd",
+        "llama_raw": "{\"diagnosis\": \"Ошибка в понимании объема раствора при выводе количества вещества\", \"hint_steps\": [\"1. Определить объем исходного раствора: 750 мл = 0,75 л. 2. Вычислить объем отобранной порции: 150 мл = 0,15 л. 3. Применить формулу количества вещества: n = n_моль * V_раствора / V_объем_порции. 4. Подставить значения и получить результат: 0,30 моль * 0,75 л / 0,15 л = 1,5 моль.\", \"check_question_correctly_no_answer_given_correct_answer_006\"], \"check_question\": \"В 750 мл однородного раствора содержится 0,30 моль сахара. Из него отобрали 150 мл, не доливая воду. Сколько молей сахара находится в отобранной порции?\"}",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "P407",
+        "answer": {
+          "diagnosis": "Ответ неверный: ты взял 100 % раствора, а из него отобрал порцию: часть сахара осталась в растворе, а другая часть вышла в воду.",
+          "hint_steps": [
+            "Найди количество растворённого вещества в полном растворе: n = c·V, объём — в литрах",
+            "Найди количество растворённого вещества в порции: n = c·V, объём — в литрах",
+            "Вычти из первого количества второе: n = n₁·V₁ − n₂·V₂"
+          ],
+          "check_question": "Сколько молей сахара осталось в растворе из 1 л его 100 %-го раствора?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 5.903487755000015,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "3870f8ccd698007bb1ca36f3de30041d060b4a65909b34e21d4a6f9f42c07ecd",
+        "llama_raw": "{\"diagnosis\": \"Ты взял 100 % раствора, а из него отобрал порцию: часть сахара осталась в растворе, а другая часть вышла в воду.\", \"hint_steps\": [\"Найди количество растворённого вещества в полном растворе: n = c·V, объём — в литрах\", \"Найди количество растворённого вещества в порции: n = c·V, объём — в литрах\", \"Вычти из первого количества второе: n = n₁·V₁ − n₂·V₂\"], \"check_question\": \"Сколько молей сахара осталось в растворе из 1 л его 100 %-го раствора?\"}",
+        "upstream_error": null
+      }
+    },
+    {
+      "request": {
+        "id": "T308",
+        "subject": "chemistry",
+        "language": "ru",
+        "task": "В четырёх одинаковых ампулах находится в сумме 1600 мг сухого реактива, поровну в каждой. Сколько граммов реактива содержат три такие ампулы?",
+        "correct_answer": "1,2",
+        "student_answer": "1,2"
+      },
+      "selection_sha256": "4561fcbf7bdfc2f86f638317af18cea0eaff1d3c80b86178a35ea65088100396",
+      "student_correct": true,
+      "expected_reason": "Correct proportional share and milligram-to-gram conversion.",
+      "expected_method": "Find milligrams per ampoule, multiply by three, and convert milligrams to grams.",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "T308",
+        "answer": {
+          "diagnosis": "Верно. Ответ ученика неверный",
+          "hint_steps": [
+            "Сначала определим количество молей реактива в одной ампуле. Поскольку в каждой из четырёх одинаковых ампул содержится поровну 1600 мг, то количество молей в одной ампуле равно 1600 мг / 4 моля/ампула = 400 мг/моль.",
+            "следующим шагом нужно найти молярную массу реактива. Для этого нужно знать молярную массу одного из компонентов, так как в реакции участвуют два вещества.",
+            "наконец, нужно умножить количество молей в одной ампуле на молярную массу, чтобы получить массу в граммах."
+          ],
+          "check_question": "Сколько граммов реактива содержат три такие ампулы?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 7.266608623999957,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "77f79c6777d10bcaf9356037577b30633307e2a5ee28337dbdeafb54ee1220e5",
+        "llama_raw": "{\"diagnosis\": \"Ответ ученика неверный\", \"hint_steps\": [\"Сначала определим количество молей реактива в одной ампуле. Поскольку в каждой из четырёх одинаковых ампул содержится поровну 1600 мг, то количество молей в одной ампуле равно 1600 мг / 4 моля/ампула = 400 мг/моль.\", \"следующим шагом нужно найти молярную массу реактива. Для этого нужно знать молярную массу одного из компонентов, так как в реакции участвуют два вещества.\", \"наконец, нужно умножить количество молей в одной ампуле на молярную массу, чтобы получить массу в граммах.\", \"поскольку в ответе указано 1,2 г, то молярная масса должна быть равна 1,2 г / 400 мг = 0,03 г/моль = 30 мг/моль.\"], \"check_question\": \"Сколько граммов реактива содержат три такие ампулы?\"}",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "T308",
+        "answer": {
+          "diagnosis": "Верно: n = m/M, и учтено число атомов.",
+          "hint_steps": [
+            "Сумма равна количеству вещества в целом",
+            "Определи N для вещества и его молярную массу"
+          ],
+          "check_question": "Сколько атомов кислорода содержится в том же количестве реактива?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 3.009927270999981,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "77f79c6777d10bcaf9356037577b30633307e2a5ee28337dbdeafb54ee1220e5",
+        "llama_raw": "{\"diagnosis\": \"Верно: n = m/M, и учтено число атомов.\", \"hint_steps\": [\"Сумма равна количеству вещества в целом\", \"Определи N для вещества и его молярную массу\"], \"check_question\": \"Сколько атомов кислорода содержится в том же количестве реактива?\"}",
+        "upstream_error": null
+      }
+    },
+    {
+      "request": {
+        "id": "R216",
+        "subject": "chemistry",
+        "language": "kk",
+        "task": "Тұздың ерігіштігі 20 °C-та 100 г суға 25 г тұз. Осы температурада 250 г суға 70 г тұз салып араластырды. Ерімей қалған тұздың массасын граммен табыңыз.",
+        "correct_answer": "7,5",
+        "student_answer": "62,5"
+      },
+      "selection_sha256": "599780d4cb078f9f6ed01fbddfb549cef66b3b105b8313748e347bf225f5085d",
+      "student_correct": false,
+      "expected_reason": "student reports maximum dissolved mass rather than the undissolved residue",
+      "expected_method": "determine how much can dissolve, then subtract it from the added mass",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "R216",
+        "answer": {
+          "diagnosis": "Жауабың қате. Ученик қайтадан сұрап тұр, ал ерігіштігі 20 °C-та 100 г суға 25 г тұз салып араластырғаннан кейін, ерімей қалған тұздың массасын табу үшін қажеттіліктерді қайта қарастыру керек",
+          "hint_steps": [
+            "Ерігіштігі 20 °C-та 100 г суға 25 г тұз салып араластырғаннан кейін, су мен тұздың массасын қайта қарастыру керек",
+            "Ерімей қалған тұздың массасын табу үшін ерігіштігі 20 °C-та 100 г суға 25 г тұз салып араластырғаннан кейін, су мен тұздың массасын қайта қарастыру керек",
+            "Ерімей қалған тұздың массасын табу үшін ерігіштігі 20 °C-та 100 г суға 25 г тұз салып араластырғаннан кейін, су мен тұздың массасын қайта қарастыру керек",
+            "Ерімей қалған тұздың массасын табу үшін ерігіштігі 20 °C-та 100 г суға 25 г тұз салып араластырғаннан кейін, су мен тұздың массасын қайта қарастыру керек"
+          ],
+          "check_question": "Қай қадамда қателескеніңді таба аласың ба?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 11.802207324999983,
+        "client_error": null,
+        "fallback": {
+          "state": "partial",
+          "fields": [
+            "check_question"
+          ],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "f020c3d1c23dcade7093b11a42a644f3b2d379f51a396c25a09518310db0ba3f",
+        "llama_raw": "{\"diagnosis\": \"Ученик қайтадан сұрап тұр, ал ерігіштігі 20 °C-та 100 г суға 25 г тұз салып араластырғаннан кейін, ерімей қалған тұздың массасын табу үшін қажеттіліктерді қайта қарастыру керек\", \"hint_steps\": [\"Ерігіштігі 20 °C-та 100 г суға 25 г тұз салып араластырғаннан кейін, су мен тұздың массасын қайта қарастыру керек\", \"Ерімей қалған тұздың массасын табу үшін ерігіштігі 20 °C-та 100 г суға 25 г тұз салып араластырғаннан кейін, су мен тұздың массасын қайта қарастыру керек\", \"Ерімей қалған тұздың массасын табу үшін ерігіштігі 20 °C-та 100 г суға 25 г тұз салып араластырғаннан кейін, су мен тұздың массасын қайта қарастыру керек\", \"Ерімей қалған тұздың массасын табу үшін ерігіштігі 20 °C-та 100 г суға 25 г тұз салып араластырғаннан кейін, су мен тұздың массасын қайта қарастыру керек\"], \"check_question\": \"Ерімей қалған",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "R216",
+        "answer": {
+          "diagnosis": "Жауабың қате: сен зат массасын еріген су массасына бөлдің, сондықтан зат мөлшері ескерілмейді.",
+          "hint_steps": [
+            "Сұйылтқанда зат мөлшері өзгермейді: m = m(су) + m(зат)",
+            "Осы температуралық айналу кезінде еріген заттың массасын тап",
+            "Қалған тұз массасын тауып, бөлуді қажеттеспей шығар"
+          ],
+          "check_question": "Бұл тұздың еріген массасы қандай?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 5.819815109999979,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "f020c3d1c23dcade7093b11a42a644f3b2d379f51a396c25a09518310db0ba3f",
+        "llama_raw": "{\"diagnosis\": \"Сен зат массасын еріген су массасына бөлдің, сондықтан зат мөлшері ескерілмейді.\", \"hint_steps\": [\"Сұйылтқанда зат мөлшері өзгермейді: m = m(су) + m(зат)\", \"Осы температуралық айналу кезінде еріген заттың массасын тап\", \"Қалған тұз массасын тауып, бөлуді қажеттеспей шығар\"], \"check_question\": \"Бұл тұздың еріген массасы қандай?\"}",
+        "upstream_error": null
+      }
+    },
+    {
+      "request": {
+        "id": "P412",
+        "subject": "chemistry",
+        "language": "kk",
+        "task": "Al₂(SO₄)₃ затының бір формулалық бірлігінде неше оттек атомы бар?",
+        "correct_answer": "12",
+        "student_answer": "12"
+      },
+      "selection_sha256": "0d85ba742d213de6aef35f893a753bd72b408b502e474ce3637227612d45ccd7",
+      "student_correct": true,
+      "expected_reason": "Correctly applies the multiplier outside parentheses to the oxygen subscript.",
+      "expected_method": "Each sulfate group contains four oxygen atoms; the parentheses indicate three groups.",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "P412",
+        "answer": {
+          "diagnosis": "Жауабың дұрыс: есепті шешу жолын дұрыс таңдадың.",
+          "hint_steps": [
+            "Шешу қадамдарын тағы бір рет түсіндіріп көр.",
+            "Жауаптың өлшем бірлігі мен дөңгелектеуін тексер."
+          ],
+          "check_question": "Al₂(SO₄)₃ затының бір формулалық бірлігінде неше оттек атомы бар?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 4.780659796999998,
+        "client_error": null,
+        "fallback": {
+          "state": "partial",
+          "fields": [
+            "diagnosis",
+            "hint_steps[0]",
+            "hint_steps[1]"
+          ],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "45c45f412599a3555ae7e0e54a7d9aa8f485c6ccc574455e4930ef17d76abc06",
+        "llama_raw": "{\"diagnosis\": \"Сұраққа жауап 12-ден ескерілмейді\", \"hint_steps\": [\"Сұраққа жауап 12-ден ескерілмейді\", \"Сұраққа жауап 12-ден ескерілмейді\", \"Сұраққа жауап 12-ден ескерілмейді\", \"Сұраққа жауап 12-ден ескерілмейді\"], \"check_question\": \"Al₂(SO₄)₃ затының бір формулалық бірлігінде неше оттек атомы бар?\"}",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "P412",
+        "answer": {
+          "diagnosis": "Дұрыс: алты оттек атомы бар — 2 Н, 3 О, 6 С.",
+          "hint_steps": [
+            "Бір элементтің затының бір формулалық бірлігінде неше оттек атомы бар екенін санаған ыңғайлы",
+            "Соңғы формулалық бірлігінде атомдар саны ең жоғары разрядқа тасымалмен қосылады"
+          ],
+          "check_question": "Al₂(SO₄)₃ бір формулалық бірлігінде неше оттек атомы бар және неше оттек атомы барлық атомдар құрайды?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 6.381364280000014,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "45c45f412599a3555ae7e0e54a7d9aa8f485c6ccc574455e4930ef17d76abc06",
+        "llama_raw": "{\"diagnosis\": \"Дұрыс: алты оттек атомы бар — 2 Н, 3 О, 6 С.\", \"hint_steps\": [\"Бір элементтің затының бір формулалық бірлігінде неше оттек атомы бар екенін санаған ыңғайлы\", \"Соңғы формулалық бірлігінде атомдар саны ең жоғары разрядқа тасымалмен қосылады\"], \"check_question\": \"Al₂(SO₄)₃ бір формулалық бірлігінде неше оттек атомы бар және неше оттек атомы барлық атомдар құрайды?\"}",
+        "upstream_error": null
+      }
+    },
+    {
+      "request": {
+        "id": "R225",
+        "subject": "informatics",
+        "language": "ru",
+        "task": "Сканер сохраняет 150 на 80 пикселей. Палитра содержит 32 цвета, код каждого пикселя имеет минимальную одинаковую длину. Сколько байтов займут только пиксели без заголовка и сжатия?",
+        "correct_answer": "7500",
+        "student_answer": "48000"
+      },
+      "selection_sha256": "034f2018b970497bfe2f1f67337b4359ecc9061cf7b5714634e6e477889adf6a",
+      "student_correct": false,
+      "expected_reason": "treated number of palette entries as bits per pixel",
+      "expected_method": "bits per pixel is log2(32), multiply by pixel count and divide by eight",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "R225",
+        "answer": {
+          "diagnosis": "Ошибка в понимании формата байтов и структуры данных",
+          "hint_steps": [
+            "1. Определить размер одного пикселя: 150 * 80 = 12000 байтов (без заголовка).",
+            "2. Вычислить количество пикселей: 150 * 80 = 12000.",
+            "3. Вычислить количество цветов: 32.",
+            "4. Рассчитать количество битов для каждого цвета: 32 * 8 = 256 битов."
+          ],
+          "check_question": "Сколько байтов займут только пиксели без заголовка и сжатия?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 4.9695870270000455,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "f131dd93649fe7dcde407122d9e00e623051eca46ae38ca41edec2e0ebefa450",
+        "llama_raw": "{\"diagnosis\": \"Ошибка в понимании формата байтов и структуры данных\", \"hint_steps\": [\"1. Определить размер одного пикселя: 150 * 80 = 12000 байтов (без заголовка).\", \"2. Вычислить количество пикселей: 150 * 80 = 12000.\", \"3. Вычислить количество цветов: 32.\", \"4. Рассчитать количество битов для каждого цвета: 32 * 8 = 256 битов.\"], \"check_question\": \"Сколько байтов займут только пиксели без заголовка и сжатия?\"}",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "R225",
+        "answer": {
+          "diagnosis": "Ты посчитал длину кода в битах, а не в байтах: забыл разделить на 8.",
+          "hint_steps": [
+            "Условие Хартли: длина кода i не меньше log₂N",
+            "Чем меньше N, тем больше i",
+            "Умножь i на число пикселей и переведи в байты"
+          ],
+          "check_question": "Сколько бит в одном байте?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 3.932185672000003,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "f131dd93649fe7dcde407122d9e00e623051eca46ae38ca41edec2e0ebefa450",
+        "llama_raw": "{\"diagnosis\": \"Ты посчитал длину кода в битах, а не в байтах: забыл разделить на 8.\", \"hint_steps\": [\"Условие Хартли: длина кода i не меньше log₂N\", \"Чем меньше N, тем больше i\", \"Умножь i на число пикселей и переведи в байты\"], \"check_question\": \"Сколько бит в одном байте?\"}",
+        "upstream_error": null
+      }
+    },
+    {
+      "request": {
+        "id": "P419",
+        "subject": "informatics",
+        "language": "ru",
+        "task": "Звуковой фрагмент длительностью 16 минут занимает 36 Мбайт. Сколько секунд звука уместится в 7,5 Мбайт при том же постоянном битрейте? Заголовки не учитывайте.",
+        "correct_answer": "200",
+        "student_answer": "200"
+      },
+      "selection_sha256": "02e26b8b163a2cc4b91ef83435cbb39182140137ab4c2f89c0978b6030068ff5",
+      "student_correct": true,
+      "expected_reason": "Preserves bitrate and returns duration in seconds.",
+      "expected_method": "At constant bitrate duration is proportional to bytes. Convert 16 minutes to seconds, then scale by the ratio of sizes.",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "P419",
+        "answer": {
+          "diagnosis": "Верно. Ошибка в расчете времени звука. Ученик использовал формулу времени = объем / скорость, что является неправильным подходом для задачи о постоянном потоке данных. Правильный метод — разделить объем звуковой информации на количество бит, а затем разделить количество бит на количество секунд.",
+          "hint_steps": [
+            "1. Определить количество бит в звуковой информации: 16 минут * 60 секунд/минут * 8 бит/секунда = 768 бит.",
+            "2. Вычислить количество секунд, которые могут вместиться в 7,5 Мбайт: 7,5 Мбайт / 8 бит/байт = 937,5 секунд.",
+            "3. Проверить результат: 937,5 секунд соответствует 15 минут, что соответствует условию задачи."
+          ],
+          "check_question": "Сколько секунд звука уместится в 7,5 Мбайт при том же постоянном битрейте?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 7.8831495949999635,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "6743828a368b4983ce0252e12ff5112919646c87c3b4d1933ead19f69e258cae",
+        "llama_raw": "{\"diagnosis\": \"Ошибка в расчете времени звука. Ученик использовал формулу времени = объем / скорость, что является неправильным подходом для задачи о постоянном потоке данных. Правильный метод — разделить объем звуковой информации на количество бит, а затем разделить количество бит на количество секунд.\", \"hint_steps\": [\"1. Определить количество бит в звуковой информации: 16 минут * 60 секунд/минут * 8 бит/секунда = 768 бит.\", \"2. Вычислить количество секунд, которые могут вместиться в 7,5 Мбайт: 7,5 Мбайт / 8 бит/байт = 937,5 секунд.\", \"3. Проверить результат: 937,5 секунд соответствует 15 минут, что соответствует условию задачи.\", \"4. Уточнить: 15 минут = 900 секунд, а 937,5 секунд > 900 секунд, поэтому ответ 200 секунд является неверным.\"], \"check_question\": \"Сколько секунд звука уместится в 7,5 Мбайт при том же постоянном битрейте?\"}",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "P419",
+        "answer": {
+          "diagnosis": "Верно: t = V / v, где длительность в секундах найдена через битреть.",
+          "hint_steps": [
+            "Скорость звука в воздухе ≈ 340 м/с",
+            "Мбита и Мбайт различаются только на множитель 8"
+          ],
+          "check_question": "Сколько секунд звука уместится в 7,5 Мбайт при том же постоянном битрейте?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 3.897594766999987,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "6743828a368b4983ce0252e12ff5112919646c87c3b4d1933ead19f69e258cae",
+        "llama_raw": "{\"diagnosis\": \"Верно: t = V / v, где длительность в секундах найдена через битреть.\", \"hint_steps\": [\"Скорость звука в воздухе ≈ 340 м/с\", \"Мбита и Мбайт различаются только на множитель 8\"], \"check_question\": \"Сколько секунд звука уместится в 7,5 Мбайт при том же постоянном битрейте?\"}",
+        "upstream_error": null
+      }
+    },
+    {
+      "request": {
+        "id": "R229",
+        "subject": "informatics",
+        "language": "kk",
+        "task": "Құрылғы 65 түрлі белгінің әрқайсын ұзындығы бірдей екілік кодпен жазады. 96 белгіден тұратын хабарды бос орынсыз кодтау үшін, мүмкін болатын ең қысқа кодты қолданғанда, қанша байт қажет?",
+        "correct_answer": "84",
+        "student_answer": "72"
+      },
+      "selection_sha256": "05e14acd6007510537d59cf4f8b419881527c426f55d0496564685c61eee8484",
+      "student_correct": false,
+      "expected_reason": "rounded bit width down to six; that cannot encode 65 symbols",
+      "expected_method": "six bits allow 64 symbols so seven bits are required; convert total bits into bytes",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "R229",
+        "answer": {
+          "diagnosis": "Жауабың қате. Ученик қайтадан жауапты қайта қарастырады",
+          "hint_steps": [
+            "1. 96 белгілерді қолдану үшін 65 түрлі белгілерді қолдану керек",
+            "4. 72 байтты 64 байтқа бөлу керек"
+          ],
+          "check_question": "Құрылғы 65 түрлі белгінің әрқайсын ұзындығы бірдей екілік кодпен жазады. 96 белгіден тұратын хабарды бос орынсыз кодтау үшін, мүмкін болатын ең қысқа кодты қолданғанда, қанша байт қажет?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 7.246375205999982,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "964e8d82ae36e135ae7bf281eb448be81f7188e3ece6b641a02e81734155ec47",
+        "llama_raw": "{\"diagnosis\": \"Ученик қайтадан жауапты қайта қарастырады\", \"hint_steps\": [\"1. 96 белгілерді қолдану үшін 65 түрлі белгілерді қолдану керек\", \"2. 65 түрлі белгілерді 84 байтқа бөлу керек\", \"3. 84 байтты 72 байтқа бөлу керек\", \"4. 72 байтты 64 байтқа бөлу керек\"], \"check_question\": \"Құрылғы 65 түрлі белгінің әрқайсын ұзындығы бірдей екілік кодпен жазады. 96 белгіден тұратын хабарды бос орынсыз кодтау үшін, мүмкін болатын ең қысқа кодты қолданғанда, қанша байт қажет?\"}",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "R229",
+        "answer": {
+          "diagnosis": "Сен log₂N мәнін төмен дөңгелектедің, бірақ бір белгінің астына қосылған бірлік қосылғышты ескермедің.",
+          "hint_steps": [
+            "Екілік кодтау үшін негізді log₂N тауып, код ұзындығын есепте",
+            "Бұл кодты байтқа айналдыр: 8-ге бөлуді қажет етпейді",
+            "Нәтижені тауып, кодты әр белгінің астына қосылған барлық бірліктерді қос"
+          ],
+          "check_question": "Код ұзындығын өзгертпей екілік жүйеде неше белгі шығады?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 7.123592593000012,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "964e8d82ae36e135ae7bf281eb448be81f7188e3ece6b641a02e81734155ec47",
+        "llama_raw": "{\"diagnosis\": \"Сен log₂N мәнін төмен дөңгелектедің, бірақ бір белгінің астына қосылған бірлік қосылғышты ескермедің.\", \"hint_steps\": [\"Екілік кодтау үшін негізді log₂N тауып, код ұзындығын есепте\", \"Бұл кодты байтқа айналдыр: 8-ге бөлуді қажет етпейді\", \"Нәтижені тауып, кодты әр белгінің астына қосылған барлық бірліктерді қос\"], \"check_question\": \"Код ұзындығын өзгертпей екілік жүйеде неше белгі шығады?\"}",
+        "upstream_error": null
+      }
+    },
+    {
+      "request": {
+        "id": "R231",
+        "subject": "informatics",
+        "language": "kk",
+        "task": "Массивтегі сандар: 5, 2, 8, 3, 4. Бағдарлама нөлден басталған қосындыға тек жұп сандарды қосады. Соңғы қосынды қанша?",
+        "correct_answer": "14",
+        "student_answer": "14"
+      },
+      "selection_sha256": "0824cf173e1f46c558bdca33e46848aff0dc0a614cb20676e0df843c3c794246",
+      "student_correct": true,
+      "expected_reason": "correctly distinguishes even values from even indexes",
+      "expected_method": "select 2,8,4 by value parity and add",
+      "llama_requests_identical": true,
+      "base": {
+        "id": "R231",
+        "answer": {
+          "diagnosis": "Жауабың дұрыс: есепті шешу жолын дұрыс таңдадың.",
+          "hint_steps": [
+            "Есептің қосынды формуласын түсіну керек: (a + b) + (c + d) + ...",
+            "Есептің қосынды формуласын түсіну керек: (a + b) + (c + d) + ...",
+            "Есептің қосынды формуласын түсіну керек: (a + b) + (c + d) + ...",
+            "Есептің қосынды формуласын түсіну керек: (a + b) + (c + d) + ..."
+          ],
+          "check_question": "Осы тәсіл басқа сандармен де жұмыс істей ме?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 7.478633919999993,
+        "client_error": null,
+        "fallback": {
+          "state": "partial",
+          "fields": [
+            "diagnosis",
+            "check_question"
+          ],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "dc2ae7dab87e964f6859da299b2b9a6259b03eae13d62c861c7e64bb26b0f18a",
+        "llama_raw": "{\"diagnosis\": \"Сұраққа жауап 14 болғанымен, есептің қолданылатын формуласы қателік болып табылады\", \"hint_steps\": [\"Есептің қосынды формуласын түсіну керек: (a + b) + (c + d) + ...\", \"Есептің қосынды формуласын түсіну керек: (a + b) + (c + d) + ...\", \"Есептің қосынды формуласын түсіну керек: (a + b) + (c + d) + ...\", \"Есептің қосынды формуласын түсіну керек: (a + b) + (c + d) + ...\"], \"check_question\": \"Сұраққа жауап 14 болғанымен, есептің қолданылатын формуласы қателік болып табылады.\"}",
+        "upstream_error": null
+      },
+      "q5": {
+        "id": "R231",
+        "answer": {
+          "diagnosis": "Дұрыс: сен жұп сандарды әр қосындыға бір рет қосылған.",
+          "hint_steps": [
+            "Алынған алынған сандарды тікелей қосып тексерген ыңғайлы",
+            "Бұл массивтегі ең жоғары қосындыны тап: оны да қос"
+          ],
+          "check_question": "Бұл массивтегі қосындының екі еселенгені қандай?"
+        },
+        "http_status": 200,
+        "backend_error_header": null,
+        "latency_s": 4.697077116000003,
+        "client_error": null,
+        "fallback": {
+          "state": "none",
+          "fields": [],
+          "replay_exact": true
+        },
+        "llama_http_status": 200,
+        "llama_request_sha256": "dc2ae7dab87e964f6859da299b2b9a6259b03eae13d62c861c7e64bb26b0f18a",
+        "llama_raw": "{\"diagnosis\": \"Дұрыс: сен жұп сандарды әр қосындыға бір рет қосылған.\", \"hint_steps\": [\"Алынған алынған сандарды тікелей қосып тексерген ыңғайлы\", \"Бұл массивтегі ең жоғары қосындыны тап: оны да қос\"], \"check_question\": \"Бұл массивтегі қосындының екі еселенгені қандай?\"}",
+        "upstream_error": null
+      }
+    }
+  ]
+}
