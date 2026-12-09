@@ -85,4 +85,95 @@ def pick(rng: random.Random, *xs):
     return rng.choice(xs)
 
 
-__all__ = ["FIELDS", "MINUS", "num", "row", "problems", "pick", "math", "random", "Fraction"]
+# ---------------------------------------------------------------- каркас тем для новых модулей
+# Модули gen_<предмет>_<буква>.py описывают темы классами Topic и отдают generate(rng)
+# через generate_topics(). Как в данных организаторов: у темы ровно две типичные ошибки,
+# 14 записей на тему (на каждый язык 2 верных ответа и 5 неверных).
+
+SCHOOL, UNI = "старшая школа", "вуз"
+RU_ND = {0: "до целых", 1: "до десятых", 2: "до сотых", 3: "до тысячных"}
+KK_ND = {0: "бүтін санға дейін", 1: "ондыққа дейін", 2: "жүздікке дейін", 3: "мыңдыққа дейін"}
+
+
+class Topic:
+    name = ""
+    level = SCHOOL
+    nd = 2  # знаков после запятой в ответе
+    errors: tuple[str, ...] = ()
+
+    def params(self, rng: random.Random) -> dict:
+        raise NotImplementedError
+
+    def answer(self, p: dict):
+        """Верный ответ: число (int/Fraction/float) или строка. None — перегенерировать."""
+        raise NotImplementedError
+
+    def wrong(self, p: dict, err: str):
+        """Ответ ученика, допустившего ошибку err. None — ошибка тут не воспроизводится."""
+        raise NotImplementedError
+
+    def task(self, p: dict, lang: str) -> str:
+        raise NotImplementedError
+
+    def texts(self, p: dict, lang: str, err: str) -> tuple[str, list[str], str]:
+        """(диагноз, шаги, проверочный вопрос); err == '' — ученик прав."""
+        raise NotImplementedError
+
+    def fmt(self, x) -> str:
+        return x if isinstance(x, str) else num(x, self.nd)
+
+
+def plan(errors: tuple[str, ...]) -> list[tuple[str, str]]:
+    out, i = [], 0
+    for lang in ("ru", "kk"):
+        out += [(lang, "")] * 2
+        for _ in range(5):
+            out.append((lang, errors[i % len(errors)]))
+            i += 1
+    return out
+
+
+def topic_rows(t: Topic, rng: random.Random, subject: str) -> list[dict]:
+    rows, seen = [], set()
+    for lang, err in plan(t.errors):
+        for _ in range(2000):
+            p = t.params(rng)
+            ans = t.answer(p)
+            if ans is None:
+                continue
+            correct = t.fmt(ans)
+            if err:
+                w = t.wrong(p, err)
+                if w is None:
+                    continue
+                student = t.fmt(w)
+                if is_same_answer(student, correct):
+                    continue
+            else:
+                student = correct
+            task = t.task(p, lang)
+            if task in seen:
+                continue
+            diag, hints, check = t.texts(p, lang, err)
+            r = row(subject=subject, level=t.level, topic=t.name, lang=lang, task=task,
+                    correct=correct, student=student, error_type=err, diagnosis=diag,
+                    hints=hints, check=check)
+            if problems(r):
+                continue
+            seen.add(task)
+            rows.append(r)
+            break
+        else:
+            raise RuntimeError(f"не удалось сгенерировать запись: {t.name} / {lang} / {err or 'верно'}")
+    return rows
+
+
+def generate_topics(topics: list[Topic], rng: random.Random, subject: str) -> list[dict]:
+    out = []
+    for t in topics:
+        out += topic_rows(t, rng, subject)
+    return out
+
+
+__all__ = ["FIELDS", "MINUS", "num", "row", "problems", "pick", "math", "random", "Fraction",
+           "SCHOOL", "UNI", "RU_ND", "KK_ND", "Topic", "plan", "topic_rows", "generate_topics"]
