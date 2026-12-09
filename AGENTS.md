@@ -84,6 +84,7 @@ Docker Desktop: базовый образ только `linux/amd64`. На Mac �
 ### Шаг 1. Получить GGUF-файлы
 
 - **Из интерактивной сессии:** Тимур скачивает из панели Output (`/kaggle/working/gguf/`) файлы `model-Q4_K_M.gguf`, `model-Q5_K_M.gguf`, `model-Q6_K.gguf`, `model-Q8_0.gguf`, `train_info.json`, `SHA256SUMS`. Черновая сессия при остановке **теряет Output**, поэтому нужно скачать или сделать Save Version.
+- **Готово (9 дек.):** Тимур скачал из интерактивной сессии все 4 кванта, `SHA256SUMS` и `train_info.json` и передаёт их другу. Положи их в `runs/synth/`. Хэши проверены, `model-Q4_K_M.gguf` = `bf8b2aeadd0cd13aa698d593e17d26305ee0eee0fb38c6c495e806112ec0e3c3`. Быстрая проверка Q4_K_M на 6 записях check.csv (Apple M3, под свопом): вердикт верный 6/6, конкретные диагнозы, нормальный казахский, 0.9–2.0 с на ответ (у базовой модели было 3.6 с).
 - **Если кванты не успели собраться**, но есть `model-bf16.gguf` и `calib.txt`, кванты можно собрать локально той же версией llama.cpp (b13075):
   ```bash
   llama-imatrix -m model-bf16.gguf -f calib.txt -o imatrix.gguf -c 512 --no-ppl
