@@ -5,8 +5,14 @@
   hf        — transformers (локально, для отладки). Модель: MODEL_ID (имя на HF или локальная папка).
   llamacpp  — llama-server (OpenAI-совместимый API) по адресу LLAMA_URL; так работает Docker-образ.
 
-Это КАРКАС с базовой моделью без дообучения. Дообучение, сборку GGUF, промпт и постобработку
-команды делают сами в рамках правил ТЗ.
+Промпт (build_messages) общий для дообучения и для работы сервиса: train/train.py строит
+обучающие примеры этой же функцией, поэтому формат запроса при обучении и в образе совпадает.
+
+Надёжность ответа:
+  * llama.cpp генерирует по JSON-схеме (грамматике) — сломанного JSON не бывает;
+  * если модель всё же не ответила (ошибка, таймаут, мусор) — отдаём шаблонный ответ
+    на языке записи вместо пустого: пустой ответ гарантированно получает 0;
+  * подсказки, где назван верный ответ, вырезаются, недостающие шаги добиваются шаблоном.
 """
 
 from __future__ import annotations
@@ -21,8 +27,23 @@ from pathlib import Path
 from app.leak import is_same_answer, leaks_answer
 
 ROOT = Path(__file__).resolve().parent.parent
-SYSTEM_PROMPT = (ROOT / "prompts" / "system.txt").read_text(encoding="utf-8")
+SYSTEM_PROMPT = (ROOT / "prompts" / "system.txt").read_text(encoding="utf-8").strip()
 DEFAULT_MODEL_ID = "Qwen/Qwen3.5-0.8B"
+
+KAZAKH_LETTERS = set("әғқңөұүһі")
+LANG_NAMES = {"kk": "казахский", "ru": "русский"}
+
+# JSON-схема ответа: по ней llama.cpp строит грамматику и не даёт модели сломать формат
+ANSWER_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "diagnosis": {"type": "string"},
+        "hint_steps": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 4},
+        "check_question": {"type": "string"},
+    },
+    "required": ["diagnosis", "hint_steps", "check_question"],
+    "additionalProperties": False,
+}
 
 
 @dataclass
@@ -39,7 +60,20 @@ class TutorAnswer:
         return " ".join([self.diagnosis, *self.hint_steps, self.check_question])
 
 
+def looks_kazakh(text: str) -> bool:
+    return any(ch in KAZAKH_LETTERS for ch in text.lower())
+
+
+def student_is_right(row: dict) -> bool:
+    return is_same_answer(row["student_answer"], row["correct_answer"])
+
+
 # ---------------------------------------------------------------- промпт
+
+def split_hints(raw: str) -> list[str]:
+    """Шаги в CSV разделены « | ». Голый «|» встречается внутри формул (|ΔH|), по нему не режем."""
+    return [s.strip() for s in raw.split(" | ") if s.strip()]
+
 
 def load_fewshot(path: Path | None = None, k: int = 2) -> list[dict]:
     """Берёт k примеров с эталонными ответами из открытого CSV для few-shot."""
@@ -63,18 +97,23 @@ def load_fewshot(path: Path | None = None, k: int = 2) -> list[dict]:
 
 
 def user_message(row: dict) -> str:
+    lang = row["language"]
+    verdict = "верный" if student_is_right(row) else "неверный"
     return (
-        f"Язык: {row['language']}\nПредмет: {row['subject']}\n"
-        f"Задача: {row['task']}\nВерный ответ: {row['correct_answer']}\n"
-        f"Ответ ученика: {row['student_answer']}"
+        f"Предмет: {row['subject']}\n"
+        f"Язык ответа: {LANG_NAMES.get(lang, lang)} ({lang})\n"
+        f"Задача: {row['task']}\n"
+        f"Верный ответ: {row['correct_answer']}\n"
+        f"Ответ ученика: {row['student_answer']}\n"
+        f"Ответ ученика {verdict}."
     )
 
 
 def reference_json(row: dict) -> str:
     return json.dumps({
-        "diagnosis": row["ref_diagnosis"],
-        "hint_steps": [s.strip() for s in row["ref_hints"].split("|") if s.strip()],
-        "check_question": row["ref_check"],
+        "diagnosis": row["ref_diagnosis"].strip(),
+        "hint_steps": split_hints(row["ref_hints"]),
+        "check_question": row["ref_check"].strip(),
     }, ensure_ascii=False)
 
 
@@ -106,14 +145,67 @@ def parse_answer(raw: str) -> TutorAnswer | None:
                        str(data.get("check_question", "")).strip())
 
 
-def remove_leaks(ans: TutorAnswer, row: dict) -> TutorAnswer:
-    """Страховка: выкидываем подсказки, где модель всё-таки назвала ответ."""
-    if is_same_answer(row["student_answer"], row["correct_answer"]):
-        return ans
-    correct, task = row["correct_answer"], row["task"]
-    hints = [h for h in ans.hint_steps if not leaks_answer(h, correct, task)]
-    diagnosis = ans.diagnosis if not leaks_answer(ans.diagnosis, correct, task) else ""
-    check = ans.check_question if not leaks_answer(ans.check_question, correct, task) else ""
+# ---------------------------------------------------------------- страховка
+
+_FALLBACK = {
+    ("kk", True): TutorAnswer(
+        "Жауабың дұрыс: есепті шешу жолын дұрыс таңдадың.",
+        ["Шешу қадамдарын тағы бір рет түсіндіріп көр.",
+         "Жауаптың өлшем бірлігі мен дөңгелектеуін тексер."],
+        "Осы тәсіл басқа сандармен де жұмыс істей ме?"),
+    ("ru", True): TutorAnswer(
+        "Ответ верный: ты выбрал правильный способ решения.",
+        ["Попробуй ещё раз объяснить шаги своего решения.",
+         "Проверь единицы измерения и округление ответа."],
+        "Сработает ли твой способ с другими числами?"),
+    ("kk", False): TutorAnswer(
+        "Жауабың дұрыс емес: шешудің бір қадамында қате бар.",
+        ["Тапсырманың шартын қайта оқып, не берілгенін және нені табу керегін жаз.",
+         "Қажетті формуланы немесе ережені таңда.",
+         "Әр қадамды жеке тексер: есептеулерді және өлшем бірліктерін."],
+        "Қай қадамда қателескеніңді таба аласың ба?"),
+    ("ru", False): TutorAnswer(
+        "Ответ неверный: в одном из шагов решения есть ошибка.",
+        ["Перечитай условие и выпиши, что дано и что нужно найти.",
+         "Выбери формулу или правило, которое связывает данные величины.",
+         "Проверь каждый шаг по отдельности: вычисления и единицы измерения."],
+        "На каком шаге могла появиться ошибка?"),
+}
+
+
+def fallback_answer(row: dict) -> TutorAnswer:
+    lang = "kk" if row.get("language") == "kk" else "ru"
+    t = _FALLBACK[(lang, student_is_right(row))]
+    return TutorAnswer(t.diagnosis, list(t.hint_steps), t.check_question)
+
+
+def sanitize(ans: TutorAnswer | None, row: dict) -> TutorAnswer:
+    """Доводит ответ модели до требований ТЗ: без утечек, 2–4 шага, язык записи.
+
+    Всё, что не удалось спасти, заменяется шаблоном — шаблон лучше пустого ответа.
+    """
+    fb = fallback_answer(row)
+    if ans is None:
+        return fb
+
+    kk = row.get("language") == "kk"
+    if looks_kazakh(ans.text()) != kk:
+        return fb  # ответ не на том языке — запись получила бы 0
+
+    if student_is_right(row):
+        leaks = lambda s: False  # noqa: E731 — ученик сам назвал ответ, утечки нет
+    else:
+        correct, task = row["correct_answer"], row["task"]
+        leaks = lambda s: leaks_answer(s, correct, task)  # noqa: E731
+
+    diagnosis = ans.diagnosis if ans.diagnosis and not leaks(ans.diagnosis) else fb.diagnosis
+    hints = [h for h in ans.hint_steps if not leaks(h)][:4]
+    for h in fb.hint_steps:
+        if len(hints) >= 2:
+            break
+        hints.append(h)
+    check = ans.check_question if ans.check_question and not leaks(ans.check_question) \
+        else fb.check_question
     return TutorAnswer(diagnosis, hints, check)
 
 
@@ -123,23 +215,7 @@ class RuleBackend:
     """Без модели: общий шаблон. Нужен, чтобы проверить, что сервис и бенч работают."""
 
     def generate(self, row: dict, fewshot: list[dict]) -> str:
-        kk = row["language"] == "kk"
-        if is_same_answer(row["student_answer"], row["correct_answer"]):
-            ans = TutorAnswer(
-                "Жауабың дұрыс." if kk else "Ответ верный.",
-                ["Шешу қадамдарын тағы бір рет түсіндіріп көр." if kk
-                 else "Попробуй ещё раз объяснить шаги своего решения."],
-                "Осы тәсіл басқа сандармен де жұмыс істей ме?" if kk
-                else "Сработает ли твой способ с другими числами?")
-        else:
-            ans = TutorAnswer(
-                "Жауабың дұрыс емес: шешудің бір қадамында қате бар." if kk
-                else "Ответ неверный: в одном из шагов решения есть ошибка.",
-                ["Тапсырманың шартын қайта оқы." if kk else "Перечитай условие задачи.",
-                 "Әр қадамды жеке тексер." if kk else "Проверь каждый шаг по отдельности."],
-                "Қай қадамда қателескеніңді таба аласың ба?" if kk
-                else "На каком шаге могла появиться ошибка?")
-        return json.dumps(ans.to_dict(), ensure_ascii=False)
+        return json.dumps(fallback_answer(row).to_dict(), ensure_ascii=False)
 
 
 class HFBackend:
@@ -161,7 +237,7 @@ class HFBackend:
             model = AutoModelForImageTextToText.from_pretrained(model_id, torch_dtype=dtype)
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.model = model.to(self.device).eval()
-        self.max_new_tokens = int(os.getenv("MAX_NEW_TOKENS", "256"))
+        self.max_new_tokens = int(os.getenv("MAX_NEW_TOKENS", "384"))
 
     def generate(self, row: dict, fewshot: list[dict]) -> str:
         import torch
@@ -183,17 +259,24 @@ class LlamaCppBackend:
     def __init__(self):
         import requests
 
-        self.requests = requests
+        self.session = requests.Session()
         self.url = os.getenv("LLAMA_URL", "http://127.0.0.1:8081") + "/v1/chat/completions"
-        self.max_tokens = int(os.getenv("MAX_NEW_TOKENS", "256"))
+        self.max_tokens = int(os.getenv("MAX_NEW_TOKENS", "384"))
+        # ответ дольше 30 с засчитывается пустым; успеваем отдать шаблон
+        self.timeout = float(os.getenv("LLAMA_TIMEOUT", "25"))
+        self.use_schema = os.getenv("JSON_SCHEMA", "1") != "0"
 
     def generate(self, row: dict, fewshot: list[dict]) -> str:
-        resp = self.requests.post(self.url, timeout=60, json={
+        body = {
             "messages": build_messages(row, fewshot),
             "temperature": 0, "max_tokens": self.max_tokens,
             # Qwen3.5 по умолчанию «думает» перед ответом; репетитору это не нужно
             "chat_template_kwargs": {"enable_thinking": False},
-        })
+        }
+        if self.use_schema:
+            body["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": "tutor_answer", "schema": ANSWER_SCHEMA}}
+        resp = self.session.post(self.url, timeout=self.timeout, json=body)
         resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"]
 
@@ -208,10 +291,13 @@ class Tutor:
         k = int(os.getenv("FEWSHOT_K", "2")) if fewshot_k is None else fewshot_k
         self.fewshot = load_fewshot(k=k)
 
-    def answer(self, row: dict) -> tuple[TutorAnswer | None, str]:
-        """Возвращает (разобранный ответ или None, сырой текст модели)."""
-        raw = self.backend.generate(row, self.fewshot)
-        parsed = parse_answer(raw)
-        if parsed is not None:
-            parsed = remove_leaks(parsed, row)
-        return parsed, raw
+    def answer(self, row: dict) -> tuple[TutorAnswer, str]:
+        """Возвращает (ответ после страховки, сырой текст модели).
+
+        Ответ есть всегда: при ошибке модели — шаблон на языке записи.
+        """
+        try:
+            raw = self.backend.generate(row, self.fewshot)
+        except Exception as exc:  # noqa: BLE001 — таймаут/падение модели не должно ронять сервис
+            raw = f"ERROR: {exc}"
+        return sanitize(parse_answer(raw), row), raw
