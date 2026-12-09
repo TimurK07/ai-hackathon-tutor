@@ -50,6 +50,16 @@ class RelationTest(unittest.TestCase):
         kk = {**ROW, "language": "kk"}
         self.assertTrue(relation.mentions_relation("Сенің жауабың дұрыс жауаптан 2 есе кіші."))
         self.assertFalse(relation.mentions_relation("Радиус диаметрден екі есе кіші."))
+        for leaky in ["Твой ответ в 1000 раз больше: ты не перевёл граммы в килограммы.",
+                      "Раздели свой ответ на 8, чтобы получить байты.",
+                      "Твой ответ отличается только знаком.",
+                      "Ответ получился на 1 больше, чем нужно.",
+                      "Жауабыңды 8-ге бөл.", "Сенің жауабың 2 есе кіші.",
+                      "Жауабың тек таңбасымен ерекшеленеді."]:
+            self.assertTrue(relation.mentions_relation(leaky), leaky)
+        for fine in ["Сила тяжести в 2 раза больше на этой планете.", "Подставь x = 6: получается ли верное числовое неравенство?",
+                     "Переведи 77 °C в кельвины: прибавь 273.", "Жылдамдықты 3,6-ға бөл."]:
+            self.assertFalse(relation.mentions_relation(fine), fine)
         self.assertIsNotNone(sanitize(TutorAnswer("Сен арналар санын ескермедің.", ["Стерео — екі арна.", "Арналар санына көбейт."],
                                                   "Стереода неше арна бар?"), kk))
 
