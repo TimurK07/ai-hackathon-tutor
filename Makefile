@@ -1,7 +1,7 @@
 IMAGE ?= ai-tutor:dev
 PY ?= python3
 
-.PHONY: install bench serve docker-build docker-run docker-bench check
+.PHONY: install bench serve docker-build docker-run docker-bench docker-verify check
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
@@ -13,13 +13,16 @@ serve:              ## сервис локально на :8000
 	$(PY) -m uvicorn app.server:app --host 0.0.0.0 --port 8000
 
 docker-build:       ## собрать образ решения (нужен models/model.gguf)
-	docker build -t $(IMAGE) .
+	docker build --platform linux/amd64 -t $(IMAGE) .
 
 docker-run:         ## запустить образ в лимитах ТЗ: 8 ГБ RAM, 4 CPU
-	docker run --rm -p 8000:8000 --cpus=4 --memory=8g --memory-swap=8g $(IMAGE)
+	docker run --platform linux/amd64 --rm -p 8000:8000 --cpus=4 --memory=8g --memory-swap=8g $(IMAGE)
 
 docker-bench:       ## прогнать бенч против запущенного образа
 	$(PY) -m bench.run_bench --url http://localhost:8000 --csv data/check.csv
+
+docker-verify:       ## полный бенч модели команды в изолированном linux/amd64 контейнере
+	IMAGE="$(IMAGE)" bash scripts/verify_docker.sh
 
 check:              ## быстрая проверка, что всё на месте
 	$(PY) -m bench.run_bench --limit 5 --examples 1

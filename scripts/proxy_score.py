@@ -15,6 +15,7 @@ from __future__ import annotations
 import collections
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -24,7 +25,6 @@ sys.path.insert(0, str(ROOT))
 from app.tutor import _FALLBACK, split_hints  # noqa: E402
 
 TEMPLATES = {a.diagnosis for a in _FALLBACK.values()}
-RIGHT_PREFIX = ("верно", "дұрыс")
 
 
 def ngrams(s: str, n: int) -> collections.Counter:
@@ -53,11 +53,13 @@ def chrf(hyp: str, ref: str, max_n: int = 6, beta: float = 2.0) -> float:
 
 def says_right(diagnosis: str) -> bool:
     """Диагноз подтверждает, что ученик прав (по первому предложению)."""
-    first = diagnosis.strip().lower().split(".")[0][:80]
-    if first.startswith(RIGHT_PREFIX):
-        return True
-    negative = ("неверн", "не верн", "ошиб", "емес", "қате")
-    return any(w in first for w in ("верн", "дұрыс", "правильн")) and not any(w in first for w in negative)
+    first = re.split(r"[.!?](?:\s|$)|\n", diagnosis.strip().casefold(), maxsplit=1)[0]
+    if re.search(r"\b(?:но|однако|бірақ|алайда|емес)\b", first):
+        return False
+    return bool(re.match(
+        r"^(?:(?:верно|дұрыс)(?:\s*[:,.!]|$)|(?:твой\s+)?ответ\s+(?:верный|правильный)"
+        r"|(?:ты\s+)?(?:правильно|верно)\b|ты\s+прав(?:а)?\b"
+        r"|(?:сенің\s+)?жауабың\s+дұрыс\b|сен\s+дұрыс\b)", first))
 
 
 def score(bench_path: str, csv_path: str) -> dict:
@@ -70,13 +72,15 @@ def score(bench_path: str, csv_path: str) -> dict:
         d, hs, q = ans.get("diagnosis", ""), ans.get("hint_steps") or [], ans.get("check_question", "")
         right = r["is_correct"] == "true"
         template = d in TEMPLATES
-        dead = a.get("leak") or template or not d
+        latency = a.get("latency", 0.0)
+        dead = (a.get("leak") or template or not d or not hs or not q
+                or a.get("json_ok") is False or a.get("lang_ok") is False or latency > 30)
         s = 0.0 if dead else (45 * chrf(d, r["ref_diagnosis"])
                               + 40 * chrf(" ".join(hs), " ".join(split_hints(r["ref_hints"])))
                               + 15 * chrf(q, r["ref_check"]))
         per.append({"subject": r["subject"], "lang": r["language"], "right": right,
-                    "verdict": (not template) and says_right(d) == right, "template": template,
-                    "score": s, "latency": a.get("latency", 0.0)})
+                    "verdict": not dead and says_right(d) == right, "template": template,
+                    "score": s, "latency": latency})
     return {"n": len(per), "rows": per, "metrics": res.get("metrics", {})}
 
 

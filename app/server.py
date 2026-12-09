@@ -3,7 +3,7 @@
 Запуск: uvicorn app.server:app --host 0.0.0.0 --port 8000
 """
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from pydantic import BaseModel
 
 from app.tutor import Tutor
@@ -27,8 +27,10 @@ def health():
 
 
 @app.post("/tutor")
-def answer(req: TutorRequest):
-    parsed, _ = tutor.answer(req.model_dump())
+def answer(req: TutorRequest, response: Response):
+    parsed, raw = tutor.answer(req.model_dump())
+    if raw.startswith("ERROR:"):
+        response.headers["X-Tutor-Backend-Error"] = "1"
     if parsed is None:
         # формат сломан: возвращаем пустой ответ, проверка засчитает 0
         return {"diagnosis": "", "hint_steps": [], "check_question": ""}

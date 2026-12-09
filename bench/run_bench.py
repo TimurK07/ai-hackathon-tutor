@@ -44,7 +44,17 @@ def load_rows(path: Path, limit: int | None) -> list[dict]:
     return rows[:limit] if limit else rows
 
 
-def make_caller(url: str | None):
+def valid_response(data: object) -> bool:
+    if not isinstance(data, dict) or set(data) != {"diagnosis", "hint_steps", "check_question"}:
+        return False
+    steps = data["hint_steps"]
+    if not isinstance(steps, list) or not 2 <= len(steps) <= 4:
+        return False
+    return all(isinstance(s, str) and bool(s.strip())
+               for s in [data["diagnosis"], *steps, data["check_question"]])
+
+
+def make_caller(url: str | None, *, strict: bool = False):
     if url:
         import requests
 
@@ -53,7 +63,12 @@ def make_caller(url: str | None):
                        ("id", "subject", "language", "task", "correct_answer", "student_answer")}
             resp = requests.post(url.rstrip("/") + "/tutor", json=payload, timeout=30)
             resp.raise_for_status()
-            raw = json.dumps(resp.json(), ensure_ascii=False)
+            data = resp.json()
+            if strict and resp.headers.get("X-Tutor-Backend-Error") == "1":
+                raise RuntimeError("сервис вернул резервный ответ после сбоя модели")
+            if strict and not valid_response(data):
+                raise ValueError("ответ HTTP-сервиса нарушает JSON-контракт")
+            raw = json.dumps(data, ensure_ascii=False)
             return parse_answer(raw), raw
         return call
 
@@ -129,18 +144,30 @@ def main() -> None:
     parser.add_argument("--examples", type=int, default=3,
                         help="сколько ответов показать в консоли (в отчёт попадают все)")
     parser.add_argument("--out", default="bench_results.json")
+    parser.add_argument("--no-report", action="store_true",
+                        help="сохранить JSON промежуточного замера, пропустить отчёт для сдачи")
+    parser.add_argument("--strict-backend", action="store_true",
+                        help="завершиться ошибкой при сбое запроса к модели")
     args = parser.parse_args()
 
     rows = load_rows(Path(args.csv), args.limit)
-    metrics, results = evaluate(rows, make_caller(args.url))
+    metrics, results = evaluate(rows, make_caller(args.url, strict=args.strict_backend))
     print_report(metrics, results, args.examples)
+    if args.strict_backend:
+        failed = [r["row"]["id"] for r in results if r["raw"].startswith("ERROR:")]
+        if failed:
+            raise SystemExit(f"Ошибка модели на {len(failed)} записях, первая: {failed[0]}")
 
     Path(args.out).write_text(json.dumps({
         "metrics": metrics,
         "answers": [{"id": r["row"]["id"], "answer": r["answer"].to_dict() if r["answer"] else None,
+                     "json_ok": r["json_ok"], "lang_ok": r["lang_ok"],
                      "leak": r["leak"], "latency": r["latency"]} for r in results],
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nПодробности сохранены в {args.out}")
+
+    if args.no_report:
+        return
 
     csv_label = args.csv + (f" (неполный прогон: --limit {args.limit})" if args.limit else "")
     text = report.build(metrics, results, csv_path=csv_label, url=args.url,

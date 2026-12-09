@@ -1,0 +1,51 @@
+name: Tutor CPU check
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      model_tag:
+        description: 'Тег релиза команды с файлом model.gguf'
+        required: true
+        type: string
+      model_sha256:
+        description: 'SHA-256 оригинального GGUF из Kaggle'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Проверить обработку ответов
+        run: |
+          python3 -m unittest discover -s tests -v
+          bash -n scripts/verify_docker.sh
+          bash -n scripts/eval_gguf.sh
+          bash -n docker/entrypoint.sh
+      - name: Проверить контракт образа на базовой модели
+        if: github.event_name == 'pull_request'
+        run: bash scripts/verify_docker.sh --smoke
+      - name: Проверить модель команды из релиза
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODEL_TAG: ${{ inputs.model_tag }}
+          MODEL_SHA256: ${{ inputs.model_sha256 }}
+        run: |
+          [[ "$MODEL_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern model.gguf --dir models -- "$MODEL_TAG"
+          printf '%s  %s\n' "$MODEL_SHA256" models/model.gguf | sha256sum -c -
+          make docker-verify
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: tutor-final-bench
+          path: |
+            BENCH_REPORT.md
+            bench_results.json
+          if-no-files-found: error

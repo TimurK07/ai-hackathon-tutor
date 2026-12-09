@@ -19,10 +19,16 @@ command -v "${LLAMA_BIN}" >/dev/null 2>&1 || LLAMA_BIN="$(command -v llama-serve
 # а общий префикс (системный промпт) остаётся в KV-кэше слота между запросами.
 "${LLAMA_BIN}" -m "${MODEL_PATH}" --host 127.0.0.1 --port 8081 \
   -t "${LLAMA_THREADS}" -tb "${LLAMA_THREADS}" -np 1 -c 4096 --log-disable &
+llama_pid=$!
 
 # ждём, пока модель загрузится (лимит по ТЗ — 60 секунд)
-for _ in $(seq 1 60); do
-  curl -sf http://127.0.0.1:8081/health >/dev/null && break
+deadline=$((SECONDS + 60))
+until curl -fsS --max-time 1 http://127.0.0.1:8081/health >/dev/null 2>&1; do
+  if ! kill -0 "$llama_pid" 2>/dev/null || (( SECONDS >= deadline )); then
+    echo "llama-server не смог загрузить $MODEL_PATH за отведённое время" >&2
+    kill "$llama_pid" 2>/dev/null || true
+    exit 1
+  fi
   sleep 1
 done
 
