@@ -1,2 +1,3 @@
-# тег файл sha256
-v0.1.0-q5-rc.1 model.gguf 6bbd83046844cc01dffc8ad88f6a49baf86f574224ccceec32355c6f2057cc03
+# тег файл sha256 [переменные сервиса]
+speedtest-2 v1s-Q5_K_M-E4.gguf 6f2c4fd34d6880181a19ae1f55fc2d880063a8062c96db3f93ee869aa5a3cb4d
+speedtest-2 v1p-Q5_K_M-E4.gguf 2226cb4509fe641090bc9acc58660a8a03207ef8d69bf42a7005ff2b71afbe1f
