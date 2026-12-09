@@ -1,6 +1,6 @@
 {
-  "id": "tmrdev14/ai-tutor-qwen35-train",
-  "title": "ai-tutor-qwen35-train",
+  "id": "tmrdev14/ai-tutor-qwen35-finetune",
+  "title": "ai-tutor-qwen35-finetune",
   "code_file": "train.ipynb",
   "language": "python",
   "kernel_type": "notebook",
