@@ -1,0 +1,54 @@
+name: Transfer comparison of base and Q5
+
+'on':
+  push:
+    branches:
+      - experiment/base-vs-q5
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the triggering revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download and verify the Q5 release model
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p models
+          gh release download v0.1.0-q5-rc.1 --repo "$GITHUB_REPOSITORY" \
+            --pattern model.gguf --dir models --clobber
+          printf '%s  %s\n' 6bbd83046844cc01dffc8ad88f6a49baf86f574224ccceec32355c6f2057cc03 models/model.gguf \
+            | sha256sum --check --strict
+
+      - name: Build the comparison image
+        run: |
+          docker build --platform linux/amd64 --iidfile "$RUNNER_TEMP/transfer-image.id" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+          image_id=$(cat "$RUNNER_TEMP/transfer-image.id")
+          [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf 'TRANSFER_IMAGE=%s\n' "$image_id" >> "$GITHUB_ENV"
+
+      - name: Compare both models in the same image
+        run: bash scripts/transfer_compare.sh
+
+      - name: Upload comparison results
+        if: ${{ always() && hashFiles('transfer-results/*.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: transfer-base-vs-q5
+          path: transfer-results/
+          retention-days: 7
+          if-no-files-found: error
