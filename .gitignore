@@ -7,3 +7,4 @@ models/*
 *.gguf
 *.safetensors
 .gstack/
+runs/
