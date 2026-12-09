@@ -75,7 +75,7 @@ for run in a:4 a:3 a:2 b:2 b:3 b:4; do
     fi
     sleep 1
   done
-  docker top "$cid" -eo args > "$out/processes-$block-$threads.txt"
+  docker top "$cid" -eo pid,args > "$out/processes-$block-$threads.txt"
   echo "Блок $block, потоки $threads, готов за $((SECONDS-start)) с"
   docker run -i --rm "${platform[@]}" --network "$net" --read-only --tmpfs /tmp:size=64m \
     --entrypoint python3 "$image" -c '
