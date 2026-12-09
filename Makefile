@@ -1,13 +1,16 @@
 IMAGE ?= ai-tutor:dev
 PY ?= python3
 
-.PHONY: install bench serve docker-build docker-run docker-bench docker-verify check
+.PHONY: install bench bench-local serve docker-build docker-run docker-bench docker-verify check
 
 install:            ## зависимости сервиса
 	$(PY) -m pip install -r requirements.txt
 
-bench:              ## метрики и отчёт BENCH_REPORT.md на data/check.csv (бэкенд из TUTOR_BACKEND, по умолчанию rule)
-	$(PY) -m bench.run_bench --csv data/check.csv --examples 3
+bench: docker-verify  ## полный прогон в лимитах ТЗ с моделью из models/model.gguf
+
+bench-local:          ## диагностический прогон с локальным TUTOR_BACKEND
+	mkdir -p runs
+	$(PY) -m bench.run_bench --csv data/check.csv --examples 3 --no-report --out runs/bench-local.json
 
 serve:              ## сервис локально на :8000
 	$(PY) -m uvicorn app.server:app --host 0.0.0.0 --port 8000

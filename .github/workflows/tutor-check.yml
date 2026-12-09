@@ -46,7 +46,7 @@ jobs:
           [[ "$MODEL_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]
           gh release download --repo "$GITHUB_REPOSITORY" --pattern model.gguf --dir models -- "$MODEL_TAG"
           printf '%s  %s\n' "$MODEL_SHA256" models/model.gguf | sha256sum -c -
-          make docker-verify
+          make bench
       - uses: actions/upload-artifact@v4
         if: env.TEAM_BENCH == 'true'
         with:
