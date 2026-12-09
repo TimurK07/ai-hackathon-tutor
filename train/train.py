@@ -9,6 +9,11 @@ train/build_gguf.sh превращает в model.gguf для llama.cpp.
 
 Запуск в Kaggle (GPU T4):  python train/train.py --out /kaggle/working/merged
 Быстрая проверка локально: python train/train.py --limit 16 --max-steps 2 --out /tmp/merged
+
+Kaggle даёт две T4. Учим на одной: при двух картах transformers включает nn.DataParallel,
+и Triton-ядра FLA для слоёв Gated DeltaNet падают при автотюнинге из двух потоков.
+Ядра FLA (kernels-community/fla) ускоряют эти слои в разы, но на T4 могут не завестись:
+перед обучением 2 пробных шага в отдельном процессе решают, включать ли их (--hub-kernels auto).
 """
 
 from __future__ import annotations
@@ -16,12 +21,17 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import random
+import subprocess
 import sys
 import time
 from pathlib import Path
 
-import torch
+# до первого обращения к CUDA: одна карта, без DataParallel
+os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")
+
+import torch  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -97,7 +107,23 @@ def main() -> None:
     ap.add_argument("--max-steps", type=int, default=-1)
     ap.add_argument("--limit", type=int, help="взять первые N записей (для проверки пайплайна)")
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--hub-kernels", choices=["auto", "on", "off"], default="auto",
+                    help="ядра FLA из kernels-community для Gated DeltaNet (только CUDA)")
+    ap.add_argument("--dry-run", action="store_true", help="только шаги обучения, без сохранения")
     args = ap.parse_args()
+
+    if args.hub_kernels == "auto":
+        args.hub_kernels = "off"
+        if torch.cuda.is_available():
+            print("== пробные шаги с ядрами FLA ==", flush=True)
+            probe = subprocess.run([sys.executable, __file__, *sys.argv[1:], "--hub-kernels", "on",
+                                    "--dry-run", "--limit", "16", "--max-steps", "2", "--eval", ""])
+            args.hub_kernels = "on" if probe.returncode == 0 else "off"
+        print(f"== ядра FLA: {args.hub_kernels} ==", flush=True)
+    if args.hub_kernels == "off":
+        # до импорта transformers/kernels: слои работают на PyTorch-реализации
+        os.environ["USE_HUB_KERNELS"] = "NO"
+        os.environ["DISABLE_KERNEL_MAPPING"] = "1"
 
     from transformers import AutoTokenizer, Trainer, TrainingArguments, set_seed
 
@@ -143,7 +169,7 @@ def main() -> None:
         gradient_accumulation_steps=args.accum,
         learning_rate=lr, lr_scheduler_type="cosine", warmup_steps=0.03, weight_decay=0.0,
         fp16=fp16, bf16=bf16,
-        gradient_checkpointing=cuda, gradient_checkpointing_kwargs={"use_reentrant": False},
+        gradient_checkpointing=True, gradient_checkpointing_kwargs={"use_reentrant": False},
         logging_steps=10, eval_strategy="epoch" if eval_ds else "no", save_strategy="no",
         report_to="none", seed=args.seed, remove_unused_columns=False,
         train_sampling_strategy="group_by_length", dataloader_num_workers=2 if cuda else 0,
@@ -153,6 +179,8 @@ def main() -> None:
     t0 = time.time()
     trainer.train()
     print(f"обучение заняло {(time.time() - t0) / 60:.1f} мин")
+    if args.dry_run:
+        return
     metrics = trainer.evaluate() if eval_ds else {}
     print("eval:", metrics)
 
@@ -167,7 +195,7 @@ def main() -> None:
     (out / "train_info.json").write_text(json.dumps({
         "base_model": args.model, "method": "full" if args.full else f"lora r={args.rank}",
         "epochs": args.epochs, "lr": lr, "train_rows": len(train_ds),
-        "train_files": args.train, "eval": metrics,
+        "train_files": args.train, "hub_kernels": args.hub_kernels, "eval": metrics,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     print("сохранено в", out)
 
