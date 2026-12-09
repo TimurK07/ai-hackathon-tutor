@@ -1,0 +1,30 @@
+name: Q5 CPU tuning
+on:
+  push:
+    branches:
+      - experiment/q5-cpu-tuning
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.repository == 'TimurK07/ai-hackathon-tutor' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the original Q5 release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p models
+          gh release download v0.1.0-q5-rc.1 --repo "$GITHUB_REPOSITORY" --pattern model.gguf --dir models
+      - name: Compare two, three and four CPU threads
+        run: bash scripts/tune_cpu.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: q5-cpu-tuning
+          path: runs/speed-tuning/results/
+          if-no-files-found: error
