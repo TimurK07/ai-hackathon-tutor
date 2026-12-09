@@ -21,6 +21,7 @@ import csv
 import json
 import os
 import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -379,8 +380,10 @@ class LlamaCppBackend:
     def __init__(self):
         import requests
 
+        self.requests = requests
         self.session = requests.Session()
-        self.url = os.getenv("LLAMA_URL", "http://127.0.0.1:8081") + "/v1/chat/completions"
+        self.base = os.getenv("LLAMA_URL", "http://127.0.0.1:8081")
+        self.url = self.base + "/v1/chat/completions"
         self.max_tokens = int(os.getenv("MAX_NEW_TOKENS", "384"))
         # ответ дольше 30 с засчитывается пустым; успеваем отдать шаблон
         self.timeout = float(os.getenv("LLAMA_TIMEOUT", "25"))
@@ -399,9 +402,28 @@ class LlamaCppBackend:
         elif self.json_mode == "schema":
             body["response_format"] = {"type": "json_schema", "json_schema": {
                 "name": "tutor_answer", "schema": ANSWER_SCHEMA}}
-        resp = self.session.post(self.url, timeout=self.timeout, json=body)
+        start = time.monotonic()
+        try:
+            resp = self.session.post(self.url, timeout=self.timeout, json=body)
+        except self.requests.ConnectionError:
+            # llama-server перезапускается после сбоя (docker/entrypoint.sh). Ждём его и
+            # повторяем запрос один раз, если до лимита ответа ещё остаётся время.
+            if not self._ready_by(start + self.timeout - 12):
+                raise
+            left = self.timeout - (time.monotonic() - start)
+            resp = self.session.post(self.url, timeout=max(left, 1.0), json=body)
         resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"]
+
+    def _ready_by(self, deadline: float) -> bool:
+        while time.monotonic() < deadline:
+            try:
+                if self.session.get(self.base + "/health", timeout=1).status_code == 200:
+                    return True
+            except self.requests.RequestException:
+                pass
+            time.sleep(0.5)
+        return False
 
 
 _SUBJECT_CHECKS = {"chemistry": dilution.feedback, "informatics": media_size.feedback, "physics": momentum.feedback}
