@@ -16,13 +16,13 @@ COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 # FEWSHOT_K=0: дообученная модель знает формат сама, few-shot только удлиняет промпт
-# и замедляет ответ. JSON_SCHEMA=1: генерация по грамматике, JSON всегда корректный.
+# и замедляет ответ. JSON_MODE=grammar: генерация по строгой грамматике, JSON всегда корректный.
 ENV TUTOR_BACKEND=llamacpp \
     MODEL_PATH=/srv/tutor/models/model.gguf \
     LLAMA_URL=http://127.0.0.1:8081 \
     LLAMA_THREADS=4 \
     FEWSHOT_K=0 \
-    JSON_SCHEMA=1 \
+    JSON_MODE=grammar \
     MAX_NEW_TOKENS=384 \
     PYTHONDONTWRITEBYTECODE=1
 

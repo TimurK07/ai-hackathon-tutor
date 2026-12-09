@@ -9,7 +9,7 @@
 обучающие примеры этой же функцией, поэтому формат запроса при обучении и в образе совпадает.
 
 Надёжность ответа:
-  * llama.cpp генерирует по JSON-схеме (грамматике) — сломанного JSON не бывает;
+  * llama.cpp генерирует по строгой грамматике (ANSWER_GRAMMAR) — сломанного JSON не бывает;
   * если модель всё же не ответила (ошибка, таймаут, мусор) — отдаём шаблонный ответ
     на языке записи вместо пустого: пустой ответ гарантированно получает 0;
   * подсказки, где назван верный ответ, вырезаются, недостающие шаги добиваются шаблоном.
@@ -33,7 +33,16 @@ DEFAULT_MODEL_ID = "Qwen/Qwen3.5-0.8B"
 KAZAKH_LETTERS = set("әғқңөұүһі")
 LANG_NAMES = {"kk": "казахский", "ru": "русский"}
 
-# JSON-схема ответа: по ней llama.cpp строит грамматику и не даёт модели сломать формат
+# Грамматика ответа для llama.cpp: ровно тот компактный JSON, на котором учится модель
+# (json.dumps без отступов), 2–4 шага. Свободных пробелов между токенами JSON нет —
+# грамматика из JSON-схемы их разрешает, и маленькая модель тратит сотни токенов на табы.
+ANSWER_GRAMMAR = r'''
+root ::= "{\"diagnosis\": " str ", \"hint_steps\": [" str ", " str (", " str)? (", " str)? "], \"check_question\": " str "}"
+str ::= "\"" char+ "\""
+char ::= [^"\\\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F])
+'''.strip()
+
+# JSON-схема того же ответа (запасной режим JSON_MODE=schema)
 ANSWER_SCHEMA = {
     "type": "object",
     "properties": {
@@ -128,14 +137,39 @@ def build_messages(row: dict, fewshot: list[dict]) -> list[dict]:
 
 # ---------------------------------------------------------------- разбор ответа
 
+_JSON_STR = r'"(?:[^"\\]|\\.)*"'
+
+
+def salvage_answer(raw: str) -> TutorAnswer | None:
+    """Достаёт законченные поля из оборванного JSON (модель упёрлась в лимит токенов).
+
+    Недостающие шаги и вопрос потом добьёт sanitize — это лучше, чем выбросить весь ответ.
+    """
+    def field(name: str) -> str:
+        m = re.search(rf'"{name}":\s*({_JSON_STR})', raw)
+        return json.loads(m.group(1)).strip() if m else ""
+
+    diagnosis = field("diagnosis")
+    if not diagnosis:
+        return None
+    hints = []
+    m = re.search(r'"hint_steps":\s*\[', raw)
+    if m:
+        rest = raw[m.end():]
+        end = rest.find("]")
+        block = rest if end < 0 else rest[:end]
+        hints = [json.loads(s).strip() for s in re.findall(_JSON_STR, block)]
+    return TutorAnswer(diagnosis, [h for h in hints if h], field("check_question"))
+
+
 def parse_answer(raw: str) -> TutorAnswer | None:
     match = re.search(r"\{.*\}", raw, flags=re.S)
     if not match:
-        return None
+        return salvage_answer(raw)
     try:
         data = json.loads(match.group(0))
     except json.JSONDecodeError:
-        return None
+        return salvage_answer(raw)
     hints = data.get("hint_steps", [])
     if isinstance(hints, str):
         hints = [hints]
@@ -264,7 +298,8 @@ class LlamaCppBackend:
         self.max_tokens = int(os.getenv("MAX_NEW_TOKENS", "384"))
         # ответ дольше 30 с засчитывается пустым; успеваем отдать шаблон
         self.timeout = float(os.getenv("LLAMA_TIMEOUT", "25"))
-        self.use_schema = os.getenv("JSON_SCHEMA", "1") != "0"
+        # grammar — строгая грамматика (по умолчанию), schema — JSON-схема, off — без ограничений
+        self.json_mode = os.getenv("JSON_MODE", "grammar")
 
     def generate(self, row: dict, fewshot: list[dict]) -> str:
         body = {
@@ -273,7 +308,9 @@ class LlamaCppBackend:
             # Qwen3.5 по умолчанию «думает» перед ответом; репетитору это не нужно
             "chat_template_kwargs": {"enable_thinking": False},
         }
-        if self.use_schema:
+        if self.json_mode == "grammar":
+            body["grammar"] = ANSWER_GRAMMAR
+        elif self.json_mode == "schema":
             body["response_format"] = {"type": "json_schema", "json_schema": {
                 "name": "tutor_answer", "schema": ANSWER_SCHEMA}}
         resp = self.session.post(self.url, timeout=self.timeout, json=body)

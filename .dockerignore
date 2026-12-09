@@ -1,0 +1,15 @@
+# в образ попадает только то, что нужно сервису
+.git
+.venv
+**/__pycache__
+reports
+bench_results.json
+BENCH_REPORT.md
+kaggle
+train
+scripts
+docs
+base
+models/*
+!models/.gitkeep
+!models/model.gguf
