@@ -32,6 +32,12 @@
 
 В закрытом наборе есть **~100 записей на темах, которых нет в открытых данных**. Поэтому мы сделали синтетику на 40 новых темах и отложенную синтетику на 8 тем для честной проверки.
 
+## Состояние проверки на 9 декабря
+
+Замеры на Apple M4 и разбор содержательных ошибок приведены в [README](README.md) и [разборе ответов](docs/quality-audit.md). Оригиналы четырёх GGUF лежат в локальной папке `runs/synth/`. Результаты новых прогонов и исходные ответы сохраняются в `runs/comparison/`. Локальная проверка обнаружила неверные формулы на новых темах даже при корректном формате JSON. Для темы теоремы косинусов проверка стала частью разработки, поэтому её результат учитывай отдельно при оценке переноса.
+
+В [PR №1](https://github.com/TimurK07/ai-hackathon-tutor/pull/1) добавлен запуск на Linux в лимитах жюри. Обычный PR проверяет 4 задачи на базовых весах. Для сдачи нужен полный прогон оригинального GGUF команды на всех 100 задачах (`make docker-verify`), сохранённый Kaggle-ноутбук и релиз с этим же файлом модели.
+
 ## 3. Что уже сделано
 
 - **Сервис** [`app/tutor.py`](app/tutor.py):
@@ -59,7 +65,7 @@
 
 | Ноутбук | Данные | Статус |
 | --- | --- | --- |
-| `timurk07/ai-tutor-qwen35-finetune-synth-l4` (интерактивная сессия Тимура, черновик) | train + synth | обучение готово (9 дек., вечер), на момент передачи шла сборка imatrix/квантов |
+| `timurk07/ai-tutor-qwen35-finetune-synth-l4` (интерактивная сессия Тимура, черновик) | train + synth | обучение и сборка завершены, оригиналы четырёх GGUF скачаны и сверены с SHA-256 |
 | `timurk07/ai-tutor-qwen35-finetune-synth` (фоновый запуск, сохранённая версия) | train + synth | в очереди Kaggle |
 | `timurk07/ai-tutor-qwen35-finetune` (фоновый запуск, сохранённая версия) | только train | в очереди, нужен для сравнения «с синтетикой / без» |
 
@@ -94,9 +100,9 @@ Docker Desktop: базовый образ только `linux/amd64`. На Mac �
 - **Из фонового запуска, когда он будет `COMPLETE`:**
   ```bash
   .venv/bin/kaggle kernels status timurk07/ai-tutor-qwen35-finetune-synth
-  .venv/bin/kaggle kernels output timurk07/ai-tutor-qwen35-finetune-synth -p runs/synth
+  .venv/bin/kaggle kernels output timurk07/ai-tutor-qwen35-finetune-synth -p runs/synth-saved
   ```
-  Нужен токен Kaggle в `~/.kaggle/access_token`. Папку `runs/` не коммитить.
+  Данные отдельного фонового запуска скачивай в новую папку, чтобы сохранить оригиналы интерактивной сессии. Нужен токен Kaggle в `~/.kaggle/access_token`. Папку `runs/` не коммитить.
 - Проверь хэши: `cd runs/synth && shasum -a 256 -c SHA256SUMS`.
 - **Для сдачи предпочтительна модель из сохранённой версии ноутбука** (фоновый запуск): тогда ноутбук публично воспроизводит именно ту модель, что в релизе, а SHA-256 из её `SHA256SUMS` совпадёт с `BENCH_REPORT.md`. Если фоновый запуск не успеет, сдаём модель из интерактивной сессии, а её ноутбук сохраняем через Save Version.
 
@@ -106,16 +112,14 @@ Docker Desktop: базовый образ только `linux/amd64`. На Mac �
 
 ```bash
 for q in Q8_0 Q6_K Q5_K_M Q4_K_M; do
-  bash scripts/eval_gguf.sh runs/synth/model-$q.gguf
-  cp ${TMPDIR:-/tmp}/bench-model-$q.json runs/check-$q.json
-  bash scripts/eval_gguf.sh runs/synth/model-$q.gguf --csv data/synth_holdout.csv
-  cp ${TMPDIR:-/tmp}/bench-model-$q.json runs/holdout-$q.json
+  bash scripts/eval_gguf.sh "runs/synth/model-$q.gguf" --csv data/check.csv --out "runs/check-$q.json"
+  bash scripts/eval_gguf.sh "runs/synth/model-$q.gguf" --csv data/synth_holdout.csv --out "runs/holdout-$q.json"
 done
 .venv/bin/python scripts/proxy_score.py runs/check-Q8_0.json runs/check-Q4_K_M.json data/check.csv
 .venv/bin/python scripts/proxy_score.py runs/holdout-Q8_0.json runs/holdout-Q4_K_M.json data/synth_holdout.csv
 ```
 
-- `eval_gguf.sh` перезаписывает `BENCH_REPORT.md` и пишет в `reports/`. Эти промежуточные отчёты **не коммитить**, финальный будет из Docker (шаг 4).
+- `eval_gguf.sh` записывает промежуточные результаты в JSON. Для отчёта сдачи служит `make docker-verify`.
 - Во время замера закрой тяжёлые программы: при свопе время ответа раздувается в разы.
 - **Правило выбора:** берём самый маленький квант, у которого прокси не ниже Q8_0 больше чем на ~1 пункт, утечек 0%, шаблонных ответов почти нет, вердикт ≥95%. Скорее всего это Q4_K_M: скорость даёт 15 баллов.
 - Сравни с базовой моделью (прокси 19.1 на check.csv). Дообученная должна быть заметно лучше, особенно по вердикту и на `synth_holdout.csv`.
@@ -134,10 +138,7 @@ done
 
 ```bash
 cp runs/synth/model-Q4_K_M.gguf models/model.gguf      # выбранный квант, имя строго model.gguf
-make docker-build
-docker image ls ai-tutor:dev                             # размер ≤10 ГБ
-make docker-run                                          # терминал 1: в лимитах ТЗ (4 CPU, 8 ГБ)
-make docker-bench                                        # терминал 2: пишет BENCH_REPORT.md
+make docker-verify
 ```
 
 - Проверь, что модель загрузилась ≤60 с: сервис отвечает на `/tutor` вскоре после старта.
@@ -201,4 +202,4 @@ gh release create v1.0 models/model.gguf --title "End Chain — model.gguf" \
 - **Kaggle:** не больше 2 фоновых GPU-сессий одновременно; квота ~30 GPU-часов в неделю на аккаунт. Черновая (интерактивная) сессия теряет файлы при остановке.
 - **Docker:** базовый образ без arm64, тянуть нужно с `--platform linux/amd64`. Docker Desktop занимает много RAM, при замерах вне Docker его лучше закрыть.
 - **Mac:** при нехватке памяти llama-server уходит в своп, и времена ответов становятся мусором. Перед замером проверь `sysctl vm.swapusage`.
-- Тестов pytest в репозитории нет. Быстрая проверка сервиса: `make check` (бэкенд `rule`) и `bash scripts/eval_gguf.sh <gguf> --limit 5`.
+- Быстрая проверка обработки ответов — `python3 -m unittest discover -s tests`. Локальные прогоны — `make check` для бэкенда `rule` и `bash scripts/eval_gguf.sh <gguf> --limit 5` для выбранных весов.

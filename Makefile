@@ -25,4 +25,5 @@ docker-verify:       ## полный бенч модели команды в и�
 	IMAGE="$(IMAGE)" bash scripts/verify_docker.sh
 
 check:              ## быстрая проверка, что всё на месте
-	$(PY) -m bench.run_bench --limit 5 --examples 1
+	mkdir -p runs
+	$(PY) -m bench.run_bench --limit 5 --examples 1 --no-report --out runs/check-smoke.json

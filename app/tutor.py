@@ -24,6 +24,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app.conversions import checked_conversion
 from app.geometry import triangle_feedback
 from app.leak import answers_equivalent, reveals_result
 
@@ -275,7 +276,8 @@ def sanitize(ans: TutorAnswer | None, row: dict) -> TutorAnswer:
         return reveals_result(text, row["correct_answer"], row["task"])
 
     diagnosis = ans.diagnosis if ans.diagnosis and not leaks(ans.diagnosis) else fb.diagnosis
-    hints = [h for h in ans.hint_steps if not leaks(h)][:4]
+    converted = (checked_conversion(hint, row.get("language", "ru")) for hint in ans.hint_steps)
+    hints = [hint for hint in converted if not leaks(hint)][:4]
     for h in fb.hint_steps:
         if len(hints) >= 2:
             break
