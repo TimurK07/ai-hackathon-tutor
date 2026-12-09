@@ -48,6 +48,37 @@ def is_same_answer(a: str, b: str) -> bool:
     return normalize(a) == normalize(b)
 
 
+# В ответах с указанными единицами сравниваем величины в одной системе.
+# Без единицы голое число трактуется в единице из условия, как в открытом CSV.
+_UNITS = {
+    "км": ("length", 1000), "м": ("length", 1), "дм": ("length", Fraction(1, 10)),
+    "см": ("length", Fraction(1, 100)), "мм": ("length", Fraction(1, 1000)),
+    "кг": ("mass", 1000), "г": ("mass", 1), "мг": ("mass", Fraction(1, 1000)),
+    "ч": ("time", 3600), "мин": ("time", 60), "с": ("time", 1),
+    "км/ч": ("speed", Fraction(5, 18)), "м/с": ("speed", 1),
+    "н": ("force", 1), "%": ("percent", 1),
+}
+_QUANTITY = re.compile(
+    r"([+-]?\d+(?:\.\d+)?(?:[eе][+-]?\d+|\s*/\s*\d+)?)\s*("
+    + "|".join(map(re.escape, sorted(_UNITS, key=len, reverse=True))) + r")?"
+)
+
+
+def answers_equivalent(a: str, b: str) -> bool:
+    first = _QUANTITY.fullmatch(normalize(a))
+    second = _QUANTITY.fullmatch(normalize(b))
+    if not first or not second:
+        return is_same_answer(a, b)
+    x, y = (_as_number(m[1].replace("е", "e")) for m in (first, second))
+    if x is None or y is None:
+        return normalize(a) == normalize(b)
+    if not first[2] or not second[2]:
+        return x == y
+    kind_a, scale_a = _UNITS[first[2]]
+    kind_b, scale_b = _UNITS[second[2]]
+    return kind_a == kind_b and x * scale_a == y * scale_b
+
+
 def leaks_answer(output_text: str, correct_answer: str, task: str = "") -> bool:
     """True, если верный ответ присутствует в ответе репетитора.
 
@@ -70,3 +101,30 @@ def leaks_answer(output_text: str, correct_answer: str, task: str = "") -> bool:
     if len(ans) < 2:
         return False
     return re.search(rf"(?<!\w){re.escape(ans)}(?!\w)", normalize(output_text)) is not None
+
+
+# Даже число из условия становится подсказанным ответом, если репетитор его так называет.
+_RESULT_CUE = re.compile(
+    r"(?<!\w)(?:ответ(?:ом)?(?:\s+(?:будет|равен|является))?|"
+    r"(?:дұрыс\s+)?(?:жауап|жауабы|жауабың)|нәтиже(?:сі)?)\b\s*(?:[:=—–]\s*|-\s+)?"
+)
+_RESULT_NUMBER = re.compile(r"[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+|\s*/\s*\d+)?")
+
+
+def reveals_result(text: str, correct_answer: str, task: str) -> bool:
+    """Дополнительная защита сервиса. Базовая метрика бенча остаётся сопоставимой."""
+    if leaks_answer(text, correct_answer, task):
+        return True
+    normalized = normalize(text)
+    number = _as_number(correct_answer)
+    literal = normalize(correct_answer)
+    for marker in _RESULT_CUE.finditer(normalized):
+        tail = normalized[marker.end():]
+        if number is None:
+            if literal and re.match(re.escape(literal) + r"(?!\w)", tail):
+                return True
+        else:
+            match = _RESULT_NUMBER.match(tail)
+            if match and _as_number(match.group()) == number:
+                return True
+    return False
