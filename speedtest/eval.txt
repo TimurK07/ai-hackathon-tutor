@@ -1,4 +1,2 @@
 # тег файл sha256
 v0.1.0-q5-rc.1 model.gguf 6bbd83046844cc01dffc8ad88f6a49baf86f574224ccceec32355c6f2057cc03
-speedtest-1 st-Q5_K_M-E4.gguf 3e46ea8f82733ea5b747b48675bbe457c54b896dd11c3db5f50693c1218e1cb0
-speedtest-1 st-Q4_K_M-E4.gguf 6c9751bce22317cd905c843915e22b78acc862b18b7ed6308fa52db24dfc21c1
