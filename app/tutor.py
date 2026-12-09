@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.conversions import checked_conversion
+from app.derivative import correct_derivative
 from app.geometry import triangle_feedback
 from app.leak import answers_equivalent, reveals_result
 
@@ -385,6 +386,7 @@ class Tutor:
             raw = f"ERROR: {exc}"
         parsed = parse_answer(raw)
         if not isinstance(self.backend, RuleBackend):
+            correct_derivative(row, parsed)
             verified = triangle_feedback(row, student_is_right(row))
             if verified is not None:
                 parsed = TutorAnswer(**verified)
