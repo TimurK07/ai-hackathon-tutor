@@ -14,6 +14,9 @@ Kaggle даёт две T4. Учим на одной: при двух карта�
 и Triton-ядра FLA для слоёв Gated DeltaNet падают при автотюнинге из двух потоков.
 Ядра FLA (kernels-community/fla) ускоряют эти слои в разы, но на T4 могут не завестись:
 перед обучением 2 пробных шага в отдельном процессе решают, включать ли их (--hub-kernels auto).
+
+Память T4 (15 ГБ) съедают в основном логиты: словарь Qwen3.5 — 248 тыс. токенов, и при батче 8
+одна их копия занимает ~3.5 ГБ. Поэтому батч 2 и накопление градиента 8 (эффективный батч 16).
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from pathlib import Path
 
 # до первого обращения к CUDA: одна карта, без DataParallel
 os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 import torch  # noqa: E402
 
@@ -101,8 +105,8 @@ def main() -> None:
     ap.add_argument("--epochs", type=float, default=3)
     ap.add_argument("--lr", type=float, default=None)
     ap.add_argument("--rank", type=int, default=64)
-    ap.add_argument("--batch", type=int, default=8)
-    ap.add_argument("--accum", type=int, default=2)
+    ap.add_argument("--batch", type=int, default=2)
+    ap.add_argument("--accum", type=int, default=8)
     ap.add_argument("--max-len", type=int, default=768)
     ap.add_argument("--max-steps", type=int, default=-1)
     ap.add_argument("--limit", type=int, help="взять первые N записей (для проверки пайплайна)")
@@ -129,9 +133,12 @@ def main() -> None:
 
     set_seed(args.seed)
     cuda = torch.cuda.is_available()
-    # T4 не умеет bf16: веса в fp32, вычисления в fp16 (autocast)
-    fp16 = cuda and not torch.cuda.is_bf16_supported()
-    bf16 = cuda and torch.cuda.is_bf16_supported()
+    # T4 не умеет bf16 аппаратно (без флага torch считает эмуляцию поддержкой):
+    # веса в fp32, вычисления в fp16 (autocast)
+    bf16 = cuda and torch.cuda.is_bf16_supported(including_emulation=False)
+    fp16 = cuda and not bf16
+    print(f"== точность: {'bf16' if bf16 else 'fp16' if fp16 else 'fp32'}, "
+          f"батч {args.batch} × накопление {args.accum} ==", flush=True)
 
     tok = AutoTokenizer.from_pretrained(args.model)
     pad_id = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
@@ -195,7 +202,9 @@ def main() -> None:
     (out / "train_info.json").write_text(json.dumps({
         "base_model": args.model, "method": "full" if args.full else f"lora r={args.rank}",
         "epochs": args.epochs, "lr": lr, "train_rows": len(train_ds),
-        "train_files": args.train, "hub_kernels": args.hub_kernels, "eval": metrics,
+        "train_files": args.train, "hub_kernels": args.hub_kernels,
+        "batch": args.batch, "accum": args.accum, "precision": "bf16" if bf16 else "fp16" if fp16 else "fp32",
+        "eval": metrics,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     print("сохранено в", out)
 
