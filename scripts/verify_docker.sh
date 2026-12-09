@@ -43,6 +43,8 @@ done
 ready_s=$((SECONDS - start))
 (( ready_s <= 60 )) || { echo "HTTP запустился за $ready_s с при лимите 60 с" >&2; exit 1; }
 echo "HTTP готов за $ready_s с, размер образа $image_bytes байт"
+docker exec "$cid" curl -fsS --max-time 3 http://127.0.0.1:8000/demo > "$stage/demo.html"
+cmp "$root/app/demo.html" "$stage/demo.html"
 
 snapshot_metrics() {
   if ! docker exec "$cid" curl -fsS --max-time 3 http://127.0.0.1:8081/metrics > "$1"; then

@@ -131,9 +131,12 @@ function setPreset(value) {
 }
 byId('preset').addEventListener('change', e => setPreset(e.target.value));
 document.querySelectorAll('[data-lang]').forEach(button => button.addEventListener('click', () => {
-  if (lang !== button.dataset.lang) {
-    byId('preset').value = 'custom';
-    setLanguage(button.dataset.lang);
+  const next = button.dataset.lang;
+  if (next === lang) return;
+  if (byId('preset').value === 'custom') {
+    setLanguage(next);
+  } else {
+    setPreset(next);
   }
 }));
 for (const id of ['subject','task','student','reference']) {
