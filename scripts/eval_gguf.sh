@@ -14,7 +14,7 @@ PY="${PY:-$ROOT/.venv/bin/python}"
 NAME="$(basename "$MODEL" .gguf)"
 LOG="${TMPDIR:-/tmp}/llama-$NAME.log"
 
-llama-server -m "$MODEL" --host 127.0.0.1 --port "$PORT" -t "${LLAMA_THREADS:-4}" -c 4096 >"$LOG" 2>&1 &
+llama-server -m "$MODEL" --host 127.0.0.1 --port "$PORT" -t "${LLAMA_THREADS:-4}" -tb "${LLAMA_THREADS:-4}" -np 1 -c 4096 >"$LOG" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 for _ in $(seq 1 60); do
