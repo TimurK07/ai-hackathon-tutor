@@ -29,6 +29,8 @@ from app.conversions import checked_conversion
 from app.derivative import correct_derivative
 from app.geometry import triangle_feedback
 from app.leak import answers_equivalent, reveals_result
+from app.scalar_feedback import compare_answers, correct_scalar_feedback
+from app.trace_feedback import correct_trace_feedback
 
 ROOT = Path(__file__).resolve().parent.parent
 SYSTEM_PROMPT = (ROOT / "prompts" / "system.txt").read_text(encoding="utf-8").strip()
@@ -98,6 +100,9 @@ def looks_kazakh(text: str) -> bool:
 
 
 def student_is_right(row: dict) -> bool:
+    verdict = compare_answers(row)
+    if verdict is not None:
+        return verdict
     return answers_equivalent(row["student_answer"], row["correct_answer"])
 
 
@@ -260,6 +265,35 @@ def fallback_answer(row: dict) -> TutorAnswer:
     return TutorAnswer(t.diagnosis, list(t.hint_steps), t.check_question)
 
 
+_CONFIRMATION = re.compile(r"^(?:верно|правильно|ответ (?:верный|правильный)|ты (?:верно|правильно)|"
+                           r"дұрыс|жауабың дұрыс|сен дұрыс)\b", re.I)
+_REJECTION = re.compile(r"^(?:неверно|неправильно|ответ (?:неверный|неправильный)|"
+                        r"қате|дұрыс емес|жауабың (?:қате|дұрыс емес))\b", re.I)
+_ERROR_WORD = re.compile(r"ошиб|ложн|забы[вл]|перепут|не уч[её]л|пропуст|вместо|неправиль|неверн|"
+                         r"қате|шатастыр|ұмыт|орнына|ескерме|қалдыр", re.I)
+
+
+def clarify_verdict(diagnosis: str, row: dict) -> str:
+    """State the checked outcome when the model only describes a pupil's operation."""
+    result = compare_answers(row)
+    if result is None:
+        return diagnosis
+    kk = row.get("language") == "kk"
+    rejected = bool(_REJECTION.search(diagnosis))
+    confirmed = not rejected and bool(_CONFIRMATION.search(diagnosis))
+    mentions_error = bool(_ERROR_WORD.search(diagnosis))
+    if result and confirmed or not result and (rejected or mentions_error and not confirmed):
+        return diagnosis
+    if result and (rejected or re.match(r"^(?:Ты (?:забыл|перепутал|ошибся)|Сен қателестің)\b", diagnosis, re.I)):
+        return "Сандық жауабың дұрыс." if kk else "Твой численный ответ верен."
+    if not result and confirmed:
+        return "Сандық жауабың қате." if kk else "В численном ответе есть ошибка."
+    prefix = ("Дұрыс" if kk else "Верно") if result else ("Жауабың қате" if kk else "Ответ неверный")
+    if diagnosis.startswith(("Ты ", "Сен ")):
+        return f"{prefix}: {diagnosis[0].lower() + diagnosis[1:]}"
+    return f"{prefix}. {diagnosis}"
+
+
 def sanitize(ans: TutorAnswer | None, row: dict) -> TutorAnswer:
     """Доводит ответ модели до требований ТЗ: без утечек, 2–4 шага, язык записи.
 
@@ -277,7 +311,7 @@ def sanitize(ans: TutorAnswer | None, row: dict) -> TutorAnswer:
     def leaks(text: str) -> bool:
         return reveals_result(text, row["correct_answer"], row["task"])
 
-    diagnosis = ans.diagnosis if ans.diagnosis and not leaks(ans.diagnosis) else fb.diagnosis
+    diagnosis = clarify_verdict(ans.diagnosis, row) if ans.diagnosis and not leaks(ans.diagnosis) else fb.diagnosis
     converted = (checked_conversion(hint, row.get("language", "ru")) for hint in ans.hint_steps)
     hints = [hint for hint in converted if not leaks(hint)][:4]
     for h in fb.hint_steps:
@@ -401,4 +435,8 @@ class Tutor:
                     verified = _SUBJECT_CHECKS[subject](row)
             if verified is not None:
                 parsed = TutorAnswer(**verified)
+            elif parsed is not None and subject == "informatics":
+                correct_trace_feedback(row, parsed)
+            elif parsed is not None and subject in ("chemistry", "physics"):
+                correct_scalar_feedback(row, parsed)
         return sanitize(parsed, row), raw

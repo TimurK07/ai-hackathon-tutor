@@ -6,8 +6,10 @@ cd "$(dirname "$0")/.."
 root=$PWD
 mode=${1:-full}
 case "$mode" in
-  full) [[ -s models/model.gguf ]] || { echo "Нужен файл models/model.gguf" >&2; exit 1; } ;;
-  --smoke) ;;
+  full)
+    [[ -s models/model.gguf ]] || { echo "Нужен файл models/model.gguf" >&2; exit 1; }
+    enable_metrics=1 ;;
+  --smoke) enable_metrics=0 ;;
   *) echo "Использование: bash scripts/verify_docker.sh [--smoke]" >&2; exit 2 ;;
 esac
 
@@ -30,7 +32,7 @@ net=$(docker network create --internal "tutor-$(basename "$stage")")
 start=$SECONDS
 cid=$(docker run -d --platform linux/amd64 --network "$net" --network-alias tutor \
   --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swap=8g \
-  --read-only --tmpfs /tmp:size=512m "$image")
+  --read-only --tmpfs /tmp:size=512m -e "LLAMA_ARG_ENDPOINT_METRICS=$enable_metrics" "$image")
 until docker exec "$cid" curl -fsS --max-time 1 http://127.0.0.1:8000/health >/dev/null 2>&1; do
   if (( SECONDS - start >= 60 )) || [[ $(docker inspect -f '{{.State.Running}}' "$cid") != true ]]; then
     docker logs --tail 30 "$cid" >&2
@@ -42,6 +44,12 @@ ready_s=$((SECONDS - start))
 (( ready_s <= 60 )) || { echo "HTTP запустился за $ready_s с при лимите 60 с" >&2; exit 1; }
 echo "HTTP готов за $ready_s с, размер образа $image_bytes байт"
 
+snapshot_metrics() {
+  if ! docker exec "$cid" curl -fsS --max-time 3 http://127.0.0.1:8081/metrics > "$1"; then
+    : > "$1"
+  fi
+}
+
 args=(--url http://tutor:8000 --csv data/check.csv --strict-backend --examples 0 --out results.json)
 if [[ "$mode" = --smoke ]]; then
   args+=(--limit 4 --no-report)
@@ -50,6 +58,7 @@ else
   image_hash=$(docker exec "$cid" sha256sum /srv/tutor/models/model.gguf)
   [[ ${image_hash%% *} == "$local_hash" ]] || { echo "Веса в образе отличаются от models/model.gguf" >&2; exit 1; }
   echo "SHA-256 модели $local_hash"
+  snapshot_metrics "$stage/before.prom"
 fi
 
 revision=$(git rev-parse HEAD)
@@ -105,4 +114,47 @@ if [[ "$mode" = full ]]; then
   cp "$stage"/reports/*.md reports/
   cp "$stage/results.json" bench_results.json
   cp "$stage/BENCH_REPORT.md" BENCH_REPORT.md
+  snapshot_metrics "$stage/after.prom"
+  # b13075: tools/server/server-task.cpp, server_task_result_metrics::to_metrics().
+  if ! python3 - "$stage" "$local_hash" <<'PY'
+import json
+import math
+import sys
+from pathlib import Path
+
+stage = Path(sys.argv[1])
+token_key = "llamacpp:tokens_predicted_total"
+seconds_key = "llamacpp:tokens_predicted_seconds_total"
+
+def counters(path):
+    values = {}
+    for line in path.read_text().splitlines():
+        fields = line.split()
+        if len(fields) == 2 and fields[0] in (token_key, seconds_key):
+            values[fields[0]] = float(fields[1])
+    return values
+
+report = next((stage / "reports").glob("bench_*.md"))
+output = Path("reports") / report.with_suffix(".llama.json").name
+metrics = {"report": report.name, "model_sha256": sys.argv[2]}
+try:
+    before = counters(stage / "before.prom")
+    after = counters(stage / "after.prom")
+    tokens = after[token_key] - before[token_key]
+    seconds = after[seconds_key] - before[seconds_key]
+    if not tokens.is_integer() or tokens <= 0 or not math.isfinite(seconds) or seconds <= 0:
+        raise ValueError("некорректная разность счётчиков /metrics")
+    answers = json.loads((stage / "results.json").read_text())["answers"]
+    http_seconds = sum(row["latency"] for row in answers)
+    metrics.update(available=True, requests=len(answers), generated_tokens=int(tokens),
+                   generation_seconds=seconds, decode_tokens_per_second=tokens / seconds,
+                   http_request_seconds=http_seconds, generated_tokens_per_http_second=tokens / http_seconds)
+except (KeyError, ValueError, ZeroDivisionError) as error:
+    metrics.update(available=False, reason=f"Нет измерения скорости llama.cpp: {error}")
+output.write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n")
+print(f"{output}: {json.dumps(metrics, ensure_ascii=False)}")
+PY
+  then
+    echo "Не удалось сохранить дополнительные метрики llama.cpp" >&2
+  fi
 fi
