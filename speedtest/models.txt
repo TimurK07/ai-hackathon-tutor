@@ -1,0 +1,5 @@
+# тег файл sha256 — первый файл повторяется в конце замера
+speedtest-1 st-Q5_K_M.gguf d2e9cb78ffc3e68dce71db610a1cea75248f6d89d09be1c06e4fdbd7b59aabf8
+speedtest-1 st-Q5_K_M-E4.gguf 3e46ea8f82733ea5b747b48675bbe457c54b896dd11c3db5f50693c1218e1cb0
+speedtest-1 st-Q4_K_M-E4.gguf 6c9751bce22317cd905c843915e22b78acc862b18b7ed6308fa52db24dfc21c1
+speedtest-1 st-Q4_K_M.gguf ca2954e04d25d84de704213e7aff855b4a545b0541d503ceba66754646bcdd75

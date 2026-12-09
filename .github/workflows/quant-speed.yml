@@ -1,0 +1,62 @@
+name: Quant speed comparison
+# Парный замер скорости нескольких GGUF на одном Linux-раннере: каждый файл проходит
+# полный штатный бенч (scripts/verify_docker.sh) по очереди, первый файл повторяется в конце,
+# чтобы видеть дрейф скорости раннера. Файлы берутся из черновика релиза, список —
+# в speedtest/models.txt (строки «тег файл sha256»).
+on:
+  push:
+    branches: [release/fast-head]
+    paths:
+      - '.github/workflows/quant-speed.yml'
+      - 'speedtest/models.txt'
+
+permissions:
+  contents: write  # нужно, чтобы видеть черновик релиза с файлами для замера
+
+jobs:
+  speed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скачать модели
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p speedtest/files
+          grep -v '^#' speedtest/models.txt | while read -r tag file sha; do
+            [ -n "$file" ] || continue
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir speedtest/files --clobber
+            printf '%s  %s\n' "$sha" "speedtest/files/$file" | sha256sum -c -
+          done
+      - name: Полный бенч каждого файла по очереди
+        run: |
+          mapfile -t files < <(grep -v '^#' speedtest/models.txt | awk 'NF==3 {print $2}')
+          order=("${files[@]}" "${files[0]}")
+          mkdir -p speedtest/out
+          i=0
+          for file in "${order[@]}"; do
+            i=$((i + 1))
+            cp "speedtest/files/$file" models/model.gguf
+            bash scripts/verify_docker.sh
+            dest="speedtest/out/$(printf '%02d' "$i")-${file%.gguf}"
+            mkdir -p "$dest"
+            cp bench_results.json BENCH_REPORT.md "$dest/"
+            cp reports/*.llama.json "$dest/" 2>/dev/null || true
+            rm -f reports/*.llama.json
+            python3 - "$dest" <<'PY'
+          import glob, json, sys
+          d = sys.argv[1]
+          for p in glob.glob(f"{d}/*.llama.json"):
+              m = json.load(open(p))
+              f = m.get("final_answer_speed", {})
+              print(d, "decode", round(m.get("decode_tokens_per_second", 0), 2),
+                    "http tok/s", round(m.get("generated_tokens_per_http_second", 0), 2),
+                    "median final", round(f.get("median_tokens_per_http_second", 0), 2))
+          PY
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quant-speed
+          path: speedtest/out

@@ -14,3 +14,4 @@ base
 models/*
 !models/.gitkeep
 !models/model.gguf
+speedtest
