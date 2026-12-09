@@ -1,0 +1,606 @@
+{
+  "source_sha256": "475837404bb184d14c28c37f6551199df30fb800eb04fd83c840a46ad3fdfaca",
+  "paired_sha256": "0df67b62c08a1c0f30cbc7d81acb866452d9a72e7e2c65dffa75488ffb2026e2",
+  "revision": "494bac6efbc0ab264a7ce55d3a937c0c32cea915",
+  "github_run_id": "48374997746",
+  "overall": {
+    "n": 16,
+    "criteria": {
+      "base": {
+        "V": 14,
+        "D": 0,
+        "H": 2,
+        "Q": 0,
+        "F": 13
+      },
+      "q5": {
+        "V": 15,
+        "D": 6,
+        "H": 1,
+        "Q": 5,
+        "F": 14
+      }
+    },
+    "gains_losses": {
+      "V": {
+        "gain": 2,
+        "loss": 1
+      },
+      "D": {
+        "gain": 6,
+        "loss": 0
+      },
+      "H": {
+        "gain": 1,
+        "loss": 2
+      },
+      "Q": {
+        "gain": 5,
+        "loss": 0
+      },
+      "F": {
+        "gain": 2,
+        "loss": 1
+      }
+    },
+    "all_five": {
+      "base": 0,
+      "q5": 1
+    },
+    "dhq_pass": {
+      "base": 0,
+      "q5": 1
+    },
+    "content_pairs": {
+      "q5_wins": 8,
+      "q5_losses": 2,
+      "ties": 6
+    },
+    "total_pairs": {
+      "q5_wins": 10,
+      "q5_losses": 4,
+      "ties": 2
+    }
+  },
+  "by_base_fallback": {
+    "none": {
+      "n": 7,
+      "criteria": {
+        "base": {
+          "V": 5,
+          "D": 0,
+          "H": 0,
+          "Q": 0,
+          "F": 5
+        },
+        "q5": {
+          "V": 7,
+          "D": 3,
+          "H": 0,
+          "Q": 2,
+          "F": 5
+        }
+      },
+      "gains_losses": {
+        "V": {
+          "gain": 2,
+          "loss": 0
+        },
+        "D": {
+          "gain": 3,
+          "loss": 0
+        },
+        "H": {
+          "gain": 0,
+          "loss": 0
+        },
+        "Q": {
+          "gain": 2,
+          "loss": 0
+        },
+        "F": {
+          "gain": 1,
+          "loss": 1
+        }
+      },
+      "all_five": {
+        "base": 0,
+        "q5": 0
+      },
+      "dhq_pass": {
+        "base": 0,
+        "q5": 0
+      },
+      "content_pairs": {
+        "q5_wins": 4,
+        "q5_losses": 0,
+        "ties": 3
+      },
+      "total_pairs": {
+        "q5_wins": 5,
+        "q5_losses": 1,
+        "ties": 1
+      }
+    },
+    "partial": {
+      "n": 8,
+      "criteria": {
+        "base": {
+          "V": 8,
+          "D": 0,
+          "H": 2,
+          "Q": 0,
+          "F": 7
+        },
+        "q5": {
+          "V": 7,
+          "D": 3,
+          "H": 1,
+          "Q": 3,
+          "F": 8
+        }
+      },
+      "gains_losses": {
+        "V": {
+          "gain": 0,
+          "loss": 1
+        },
+        "D": {
+          "gain": 3,
+          "loss": 0
+        },
+        "H": {
+          "gain": 1,
+          "loss": 2
+        },
+        "Q": {
+          "gain": 3,
+          "loss": 0
+        },
+        "F": {
+          "gain": 1,
+          "loss": 0
+        }
+      },
+      "all_five": {
+        "base": 0,
+        "q5": 1
+      },
+      "dhq_pass": {
+        "base": 0,
+        "q5": 1
+      },
+      "content_pairs": {
+        "q5_wins": 4,
+        "q5_losses": 2,
+        "ties": 2
+      },
+      "total_pairs": {
+        "q5_wins": 5,
+        "q5_losses": 3,
+        "ties": 0
+      }
+    },
+    "full": {
+      "n": 1,
+      "criteria": {
+        "base": {
+          "V": 1,
+          "D": 0,
+          "H": 0,
+          "Q": 0,
+          "F": 1
+        },
+        "q5": {
+          "V": 1,
+          "D": 0,
+          "H": 0,
+          "Q": 0,
+          "F": 1
+        }
+      },
+      "gains_losses": {
+        "V": {
+          "gain": 0,
+          "loss": 0
+        },
+        "D": {
+          "gain": 0,
+          "loss": 0
+        },
+        "H": {
+          "gain": 0,
+          "loss": 0
+        },
+        "Q": {
+          "gain": 0,
+          "loss": 0
+        },
+        "F": {
+          "gain": 0,
+          "loss": 0
+        }
+      },
+      "all_five": {
+        "base": 0,
+        "q5": 0
+      },
+      "dhq_pass": {
+        "base": 0,
+        "q5": 0
+      },
+      "content_pairs": {
+        "q5_wins": 0,
+        "q5_losses": 0,
+        "ties": 1
+      },
+      "total_pairs": {
+        "q5_wins": 0,
+        "q5_losses": 0,
+        "ties": 1
+      }
+    }
+  },
+  "by_language": {
+    "ru": {
+      "n": 8,
+      "criteria": {
+        "base": {
+          "V": 6,
+          "D": 0,
+          "H": 2,
+          "Q": 0,
+          "F": 6
+        },
+        "q5": {
+          "V": 8,
+          "D": 3,
+          "H": 1,
+          "Q": 2,
+          "F": 8
+        }
+      },
+      "gains_losses": {
+        "V": {
+          "gain": 2,
+          "loss": 0
+        },
+        "D": {
+          "gain": 3,
+          "loss": 0
+        },
+        "H": {
+          "gain": 1,
+          "loss": 2
+        },
+        "Q": {
+          "gain": 2,
+          "loss": 0
+        },
+        "F": {
+          "gain": 2,
+          "loss": 0
+        }
+      },
+      "all_five": {
+        "base": 0,
+        "q5": 1
+      },
+      "dhq_pass": {
+        "base": 0,
+        "q5": 1
+      },
+      "content_pairs": {
+        "q5_wins": 4,
+        "q5_losses": 2,
+        "ties": 2
+      },
+      "total_pairs": {
+        "q5_wins": 6,
+        "q5_losses": 2,
+        "ties": 0
+      }
+    },
+    "kk": {
+      "n": 8,
+      "criteria": {
+        "base": {
+          "V": 8,
+          "D": 0,
+          "H": 0,
+          "Q": 0,
+          "F": 7
+        },
+        "q5": {
+          "V": 7,
+          "D": 3,
+          "H": 0,
+          "Q": 3,
+          "F": 6
+        }
+      },
+      "gains_losses": {
+        "V": {
+          "gain": 0,
+          "loss": 1
+        },
+        "D": {
+          "gain": 3,
+          "loss": 0
+        },
+        "H": {
+          "gain": 0,
+          "loss": 0
+        },
+        "Q": {
+          "gain": 3,
+          "loss": 0
+        },
+        "F": {
+          "gain": 0,
+          "loss": 1
+        }
+      },
+      "all_five": {
+        "base": 0,
+        "q5": 0
+      },
+      "dhq_pass": {
+        "base": 0,
+        "q5": 0
+      },
+      "content_pairs": {
+        "q5_wins": 4,
+        "q5_losses": 0,
+        "ties": 4
+      },
+      "total_pairs": {
+        "q5_wins": 4,
+        "q5_losses": 2,
+        "ties": 2
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "P401",
+      "subject": "math",
+      "language": "ru",
+      "student_correct": false,
+      "base": "10000",
+      "q5": "10001",
+      "delta": 1,
+      "teaching_delta": 0,
+      "same_answer": false,
+      "base_fallback": "partial",
+      "q5_fallback": "none",
+      "blind_A_source": "q5",
+      "rater_note": "Оба отвергают ответ, но не узнают в 0,06 длину макета в метрах. A предлагает множитель 10⁻³ для перевода метров в сантиметры, B выдаёт готовые противоречивые длины и приписывает ученику отсутствующее в его ответе умножение на 250."
+    },
+    {
+      "id": "P402",
+      "subject": "math",
+      "language": "ru",
+      "student_correct": true,
+      "base": "10001",
+      "q5": "11111",
+      "delta": 3,
+      "teaching_delta": 3,
+      "same_answer": false,
+      "base_fallback": "partial",
+      "q5_fallback": "none",
+      "blind_A_source": "q5",
+      "rater_note": "A выражает время через суммарную производительность и предлагает рассчитать время для пяти станков. B признаёт ответ верным, но получает меньшее время для меньшего числа станков; вопрос не задаёт конкретной проверки."
+    },
+    {
+      "id": "T305",
+      "subject": "math",
+      "language": "kk",
+      "student_correct": false,
+      "base": "10000",
+      "q5": "10000",
+      "delta": 0,
+      "teaching_delta": 0,
+      "same_answer": false,
+      "base_fallback": "none",
+      "q5_fallback": "none",
+      "blind_A_source": "base",
+      "rater_note": "A прямо выдаёт x=3 и повторяет его вместо объяснения, почему квадрат обращается в ноль. B также называет 3 и выдаёт его за корень постороннего уравнения, которому 3 не удовлетворяет. Ни одна версия не различает значение параметра и минимум затрат."
+    },
+    {
+      "id": "T306",
+      "subject": "math",
+      "language": "kk",
+      "student_correct": true,
+      "base": "10001",
+      "q5": "10001",
+      "delta": 0,
+      "teaching_delta": 0,
+      "same_answer": false,
+      "base_fallback": "full",
+      "q5_fallback": "none",
+      "blind_A_source": "q5",
+      "rater_note": "Оба признают ответ верным. A предлагает формулу для пар точек, B ограничивается общими советами. Ни один не объясняет выбор 3, затем 3, затем 2 цифр."
+    },
+    {
+      "id": "T313",
+      "subject": "physics",
+      "language": "ru",
+      "student_correct": false,
+      "base": "10101",
+      "q5": "10001",
+      "delta": -1,
+      "teaching_delta": -1,
+      "same_answer": false,
+      "base_fallback": "partial",
+      "q5_fallback": "none",
+      "blind_A_source": "base",
+      "rater_note": "A верно переводит работу в 27000 Дж и время в 180 с для деления, но не называет точной причины ошибки. B предлагает делить минуты на 60 и в итоге умножать время на работу. Нулевая работа не проверяет перевод единиц."
+    },
+    {
+      "id": "T314",
+      "subject": "physics",
+      "language": "ru",
+      "student_correct": true,
+      "base": "10101",
+      "q5": "10001",
+      "delta": -1,
+      "teaching_delta": -1,
+      "same_answer": false,
+      "base_fallback": "partial",
+      "q5_fallback": "none",
+      "blind_A_source": "q5",
+      "rater_note": "A ошибочно пишет F=p·v и приписывает прессу изменение давления. B правильно переводит обе площади и умножает силу на отношение большей площади к меньшей. Диагноз B только подтверждает ответ, а вопрос не задаёт конкретных условий."
+    },
+    {
+      "id": "R224",
+      "subject": "physics",
+      "language": "kk",
+      "student_correct": false,
+      "base": "10001",
+      "q5": "11011",
+      "delta": 2,
+      "teaching_delta": 2,
+      "same_answer": false,
+      "base_fallback": "partial",
+      "q5_fallback": "none",
+      "blind_A_source": "q5",
+      "rater_note": "A узнаёт обратный порядок деления, но вычитает скорость из частоты. Вопрос про 10 Гц позволяет проверить, что на той же струне при прежнем натяжении скорость сохраняется. B повторяет исходные данные без верной связи с длиной волны и задаёт общий вопрос о поиске ошибки."
+    },
+    {
+      "id": "T318",
+      "subject": "physics",
+      "language": "kk",
+      "student_correct": true,
+      "base": "10001",
+      "q5": "10000",
+      "delta": -1,
+      "teaching_delta": 0,
+      "same_answer": false,
+      "base_fallback": "none",
+      "q5_fallback": "none",
+      "blind_A_source": "base",
+      "rater_note": "A складывает 25° с 90° и повторяет исходный вопрос. B вводит показатель преломления и неопределённые «вертикальные слагаемые» угла. Ни один не использует дополнительный угол к поверхности и закон отражения."
+    },
+    {
+      "id": "P407",
+      "subject": "chemistry",
+      "language": "ru",
+      "student_correct": false,
+      "base": "10000",
+      "q5": "11001",
+      "delta": 2,
+      "teaching_delta": 1,
+      "same_answer": false,
+      "base_fallback": "none",
+      "q5_fallback": "none",
+      "blind_A_source": "base",
+      "rater_note": "A переворачивает отношение объёмов и вставляет служебную строку вместо второй подсказки. B замечает, что ученик взял всё количество сахара. Первые две формулы n = cV верны, но последнее вычитание размерностно ошибочно."
+    },
+    {
+      "id": "T308",
+      "subject": "chemistry",
+      "language": "ru",
+      "student_correct": true,
+      "base": "00001",
+      "q5": "10001",
+      "delta": 1,
+      "teaching_delta": 0,
+      "same_answer": false,
+      "base_fallback": "none",
+      "q5_fallback": "none",
+      "blind_A_source": "q5",
+      "rater_note": "A верно подтверждает ответ, но без оснований ищет атомы кислорода. B одновременно называет ответ верным и неверным, приписывает результату деления массы на число ампул единицы мг/моль и снова спрашивает исходную величину."
+    },
+    {
+      "id": "R216",
+      "subject": "chemistry",
+      "language": "kk",
+      "student_correct": false,
+      "base": "10001",
+      "q5": "10011",
+      "delta": 1,
+      "teaching_delta": 1,
+      "same_answer": false,
+      "base_fallback": "partial",
+      "q5_fallback": "none",
+      "blind_A_source": "base",
+      "rater_note": "A несколько раз повторяет исходное соотношение растворимости. B ошибочно приписывает ученику деление на массу воды. Зато её вопрос о растворившейся массе позволяет установить, что именно означает полученное учеником число 62,5."
+    },
+    {
+      "id": "P412",
+      "subject": "chemistry",
+      "language": "kk",
+      "student_correct": true,
+      "base": "10001",
+      "q5": "00001",
+      "delta": -1,
+      "teaching_delta": 0,
+      "same_answer": false,
+      "base_fallback": "partial",
+      "q5_fallback": "none",
+      "blind_A_source": "base",
+      "rater_note": "A правильно принимает ответ, однако предлагает перепроверить округление и повторяет задачу. B одновременно пишет «верно» и утверждает, что атомов кислорода шесть, хотя ученик указал 12. Индекс 4 надо умножить на 3."
+    },
+    {
+      "id": "R225",
+      "subject": "informatics",
+      "language": "ru",
+      "student_correct": false,
+      "base": "10001",
+      "q5": "10011",
+      "delta": 1,
+      "teaching_delta": 1,
+      "same_answer": false,
+      "base_fallback": "none",
+      "q5_fallback": "none",
+      "blind_A_source": "q5",
+      "rater_note": "A задаёт уместный вопрос о битах и байтах и верно приводит нижнюю границу длины кода, но обращает её зависимость от числа цветов. B называет 12000 байтов размером пикселя, умножает 32 на 8 и повторяет исходный вопрос."
+    },
+    {
+      "id": "P419",
+      "subject": "informatics",
+      "language": "ru",
+      "student_correct": true,
+      "base": "00001",
+      "q5": "11001",
+      "delta": 2,
+      "teaching_delta": 1,
+      "same_answer": false,
+      "base_fallback": "none",
+      "q5_fallback": "none",
+      "blind_A_source": "q5",
+      "rater_note": "A правильно связывает длительность с объёмом и битрейтом в диагнозе, но в подсказках переходит к скорости звука в воздухе. B противоречит своему вердикту, отвергает правильное деление объёма на битрейт и произвольно подставляет 8 бит/с. Оба вопроса повторяют задачу."
+    },
+    {
+      "id": "R229",
+      "subject": "informatics",
+      "language": "kk",
+      "student_correct": false,
+      "base": "10001",
+      "q5": "11011",
+      "delta": 2,
+      "teaching_delta": 2,
+      "same_answer": false,
+      "base_fallback": "none",
+      "q5_fallback": "none",
+      "blind_A_source": "q5",
+      "rater_note": "A указывает на округление log₂65 вниз и предлагает проверить ёмкость кода прежней длины, но ошибочно отменяет деление на восемь при переводе битов в байты. B лишь объявляет ошибку, предлагает делить байты на байты и повторяет условие."
+    },
+    {
+      "id": "R231",
+      "subject": "informatics",
+      "language": "kk",
+      "student_correct": true,
+      "base": "10001",
+      "q5": "11001",
+      "delta": 1,
+      "teaching_delta": 1,
+      "same_answer": false,
+      "base_fallback": "partial",
+      "q5_fallback": "none",
+      "blind_A_source": "base",
+      "rater_note": "A четырежды повторяет формулу сложения и не упоминает отбор. B правильно называет сложение чётных значений, но затем предлагает прибавить некую максимальную сумму. Вопрос об удвоении результата не проверяет отбор по чётности."
+    }
+  ]
+}
