@@ -141,12 +141,12 @@ def main() -> None:
         num_train_epochs=args.epochs, max_steps=args.max_steps,
         per_device_train_batch_size=args.batch, per_device_eval_batch_size=args.batch,
         gradient_accumulation_steps=args.accum,
-        learning_rate=lr, lr_scheduler_type="cosine", warmup_ratio=0.03, weight_decay=0.0,
+        learning_rate=lr, lr_scheduler_type="cosine", warmup_steps=0.03, weight_decay=0.0,
         fp16=fp16, bf16=bf16,
         gradient_checkpointing=cuda, gradient_checkpointing_kwargs={"use_reentrant": False},
         logging_steps=10, eval_strategy="epoch" if eval_ds else "no", save_strategy="no",
         report_to="none", seed=args.seed, remove_unused_columns=False,
-        group_by_length=True, dataloader_num_workers=2 if cuda else 0,
+        train_sampling_strategy="group_by_length", dataloader_num_workers=2 if cuda else 0,
     )
     trainer = Trainer(model=model, args=targs, train_dataset=train_ds,
                       eval_dataset=eval_ds or None, data_collator=collate(pad_id))
