@@ -42,6 +42,26 @@ str ::= "\"" char+ "\""
 char ::= [^"\\\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F])
 '''.strip()
 
+# Начало диагноза, как в эталонах организаторов: «Верно: …» / «Дұрыс: …», если ученик прав,
+# и обращение «Ты …» / «Сен …», если ошибся (так начинаются >95% эталонных диагнозов).
+# Сервис сам знает, прав ли ученик, поэтому вердикт закрепляем грамматикой: модель не может
+# ни «похвалить» неверный ответ, ни искать ошибку в верном.
+# Выключено по умолчанию (DIAGNOSIS_OPENER=1 включает): базовую модель такое начало сбивает
+# (прокси 19.1 -> 13.3 на check.csv), решение — после замера дообученной модели.
+DIAGNOSIS_OPENERS = {("ru", True): "Верно: ", ("kk", True): "Дұрыс: ",
+                     ("ru", False): "Ты ", ("kk", False): "Сен "}
+
+
+def answer_grammar(row: dict) -> str:
+    if os.getenv("DIAGNOSIS_OPENER", "0") != "1":
+        return ANSWER_GRAMMAR
+    lang = "kk" if row.get("language") == "kk" else "ru"
+    opener = DIAGNOSIS_OPENERS[(lang, student_is_right(row))]
+    head = '"{\\"diagnosis\\": " str'
+    assert head in ANSWER_GRAMMAR
+    return ANSWER_GRAMMAR.replace(head, '"{\\"diagnosis\\": \\"' + opener + '" char+ "\\""', 1)
+
+
 # JSON-схема того же ответа (запасной режим JSON_MODE=schema)
 ANSWER_SCHEMA = {
     "type": "object",
@@ -309,7 +329,7 @@ class LlamaCppBackend:
             "chat_template_kwargs": {"enable_thinking": False},
         }
         if self.json_mode == "grammar":
-            body["grammar"] = ANSWER_GRAMMAR
+            body["grammar"] = answer_grammar(row)
         elif self.json_mode == "schema":
             body["response_format"] = {"type": "json_schema", "json_schema": {
                 "name": "tutor_answer", "schema": ANSWER_SCHEMA}}
