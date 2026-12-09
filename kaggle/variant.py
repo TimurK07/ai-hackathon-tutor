@@ -1,32 +1,52 @@
-"""Готовит копию ноутбука kaggle/ под другой вариант обучения (свой slug и TRAIN_ARGS).
+"""Create a separate Kaggle experiment while keeping the released notebook reproducible.
 
-  python kaggle/variant.py OUT_DIR SLUG_SUFFIX "TRAIN_ARGS"
-  kaggle kernels push -p OUT_DIR
-
-Пример: python kaggle/variant.py /tmp/k-synth synth "--train data/train.csv data/synth_train.csv"
+python kaggle/variant.py /tmp/k-synth synth "--train data/train.csv data/synth_train.csv"
 """
 
+import argparse
 import json
-import shutil
-import sys
+import re
 from pathlib import Path
 
-out, suffix, train_args = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
-src = Path(__file__).resolve().parent
-out.mkdir(parents=True, exist_ok=True)
 
-meta = json.loads((src / "kernel-metadata.json").read_text(encoding="utf-8"))
-meta["id"] = f"{meta['id']}-{suffix}"
-meta["title"] = f"{meta['title']}-{suffix}"
-(out / "kernel-metadata.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+def replace_setting(notebook, name, value):
+    updates = 0
+    for cell in notebook["cells"]:
+        for index, line in enumerate(cell["source"]):
+            if line.startswith(f"{name} = "):
+                cell["source"][index] = f"{name} = {json.dumps(value)}\n"
+                updates += 1
+    if updates != 1:
+        raise ValueError(f"Expected one setting named {name}, found {updates}")
 
-nb = json.loads((src / meta["code_file"]).read_text(encoding="utf-8"))
-hits = 0
-for cell in nb["cells"]:
-    for i, line in enumerate(cell["source"]):
-        if line.startswith("TRAIN_ARGS = "):
-            cell["source"][i] = f"TRAIN_ARGS = {json.dumps(train_args)}\n"
-            hits += 1
-assert hits == 1, f"строка TRAIN_ARGS найдена {hits} раз"
-(out / meta["code_file"]).write_text(json.dumps(nb, ensure_ascii=False, indent=1), encoding="utf-8")
-print(meta["id"], "->", out)
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("suffix")
+    parser.add_argument("train_args")
+    parser.add_argument("--revision", help="full Git commit containing the training code and data")
+    parser.add_argument("--quant", choices=["Q8_0", "Q6_K", "Q5_K_M", "Q4_K_M"], action="append")
+    args = parser.parse_args()
+    if args.revision and not re.fullmatch(r"[a-f0-9]{40}", args.revision):
+        parser.error("--revision must be a full Git commit")
+    src = Path(__file__).resolve().parent
+    if args.out.resolve() == src:
+        parser.error("use a separate output directory")
+    meta = json.loads((src / "kernel-metadata.json").read_text(encoding="utf-8"))
+    notebook = json.loads((src / meta["code_file"]).read_text(encoding="utf-8"))
+    meta["id"] += "-" + args.suffix
+    meta["title"] += "-" + args.suffix
+    replace_setting(notebook, "TRAIN_ARGS", args.train_args)
+    if args.revision:
+        replace_setting(notebook, "TRAIN_REVISION", args.revision)
+    if args.quant:
+        replace_setting(notebook, "quants", list(dict.fromkeys(args.quant)))
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "kernel-metadata.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    (args.out / meta["code_file"]).write_text(json.dumps(notebook, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(meta["id"], "->", args.out)
+
+
+if __name__ == "__main__":
+    main()
