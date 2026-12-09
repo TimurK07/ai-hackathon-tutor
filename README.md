@@ -17,7 +17,7 @@
 
 **Данные:** только открытые `data/train.csv` (обучение) и `data/check.csv` (проверка, в обучение не входит). Внешние модели: базовая Qwen3.5-0.8B; других языковых моделей в образе нет.
 
-**Kaggle-ноутбук:** https://www.kaggle.com/code/tmrdev14/ai-tutor-qwen35-finetune
+**Kaggle-ноутбук:** https://www.kaggle.com/code/timurk07/ai-tutor-qwen35-finetune
 
 **ИИ-инструменты при разработке:** [AI_TOOLS.md](AI_TOOLS.md).
 
