@@ -1,7 +1,8 @@
 name: Candidate answers
 # Ответы нескольких GGUF на отложенных темах, задачах переноса и открытой сотне —
 # в образе решения, в лимитах ТЗ. Список файлов — speedtest/eval.txt («тег файл sha256»),
-# файлы берутся из черновика релиза.
+# файлы берутся из черновика релиза. Каждый файл идёт на своём раннере параллельно,
+# поэтому время ответа между файлами не сравнивается (для скорости — quant-speed.yml).
 on:
   push:
     branches: [release/fast-head]
@@ -13,27 +14,40 @@ permissions:
   contents: write  # нужно, чтобы видеть черновик релиза с файлами для замера
 
 jobs:
-  answers:
+  list:
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    outputs:
+      models: ${{ steps.list.outputs.models }}
     steps:
       - uses: actions/checkout@v4
-      - name: Скачать модели
+      - id: list
+        run: |
+          models=$(grep -v '^#' speedtest/eval.txt | awk 'NF==3' |
+            jq -R -s -c 'split("\n") | map(select(length > 0) | split(" ") | {tag: .[0], file: .[1], sha: .[2]})')
+          echo "models=$models" >> "$GITHUB_OUTPUT"
+
+  answers:
+    needs: list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(needs.list.outputs.models) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скачать модель
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p speedtest/files
-          grep -v '^#' speedtest/eval.txt | while read -r tag file sha; do
-            [ -n "$file" ] || continue
-            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir speedtest/files --clobber
-            printf '%s  %s\n' "$sha" "speedtest/files/$file" | sha256sum -c -
-          done
-      - name: Ответы кандидатов
-        run: |
-          mapfile -t files < <(grep -v '^#' speedtest/eval.txt | awk 'NF==3 {print "speedtest/files/" $2}')
-          bash scripts/eval_candidates.sh speedtest/eval-out "${files[@]}"
+          gh release download "${{ matrix.model.tag }}" --repo "$GITHUB_REPOSITORY" \
+            --pattern "${{ matrix.model.file }}" --dir speedtest/files --clobber
+          printf '%s  %s\n' "${{ matrix.model.sha }}" "speedtest/files/${{ matrix.model.file }}" | sha256sum -c -
+      - name: Ответы кандидата
+        run: bash scripts/eval_candidates.sh speedtest/eval-out "speedtest/files/${{ matrix.model.file }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: candidate-answers
+          name: answers-${{ matrix.model.file }}
           path: speedtest/eval-out
