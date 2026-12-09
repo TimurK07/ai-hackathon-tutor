@@ -26,14 +26,22 @@ for model in "$@"; do
   name=$(basename "$model" .gguf)
   cp "$model" models/model.gguf
   docker build -q --platform linux/amd64 -t "tutor-eval:$name" . >/dev/null
+  env_args=()
+  [[ -z "${LLAMA_CACHE_RAM:-}" ]] || env_args=(-e "LLAMA_CACHE_RAM=$LLAMA_CACHE_RAM")
   cid=$(docker run -d --platform linux/amd64 --network "$net" --network-alias tutor \
     --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swap=8g \
-    --read-only --tmpfs /tmp:size=512m "tutor-eval:$name")
+    --read-only --tmpfs /tmp:size=512m ${env_args[@]+"${env_args[@]}"} "tutor-eval:$name")
   start=$SECONDS
   until docker exec "$cid" curl -fsS --max-time 1 http://127.0.0.1:8000/health >/dev/null 2>&1; do
     (( SECONDS - start < 90 )) || { docker logs --tail 30 "$cid" >&2; exit 1; }
     sleep 1
   done
+  # Память контейнера раз в 15 с: утечка видна задолго до OOM.
+  ( while docker inspect "$cid" >/dev/null 2>&1; do
+      echo "$(date +%s) $(docker stats --no-stream --format '{{.MemUsage}}' "$cid" 2>/dev/null)"
+      sleep 15
+    done ) > "$out/$name.mem" 2>/dev/null &
+  mem_pid=$!
   for csv in $csvs; do
     set_name=$(basename "$csv" .csv)
     docker run --rm --platform linux/amd64 --network "$net" --user "$(id -u):$(id -g)" \
@@ -46,6 +54,10 @@ for model in "$@"; do
       -m bench.run_bench --url http://tutor:8000 --csv "$csv" --no-report --examples 0 \
       --out "/work/out/$name--$set_name.json" | tail -n 6
   done
+  kill "$mem_pid" 2>/dev/null || true
+  echo "$name: $(docker inspect -f 'status={{.State.Status}} oom_killed={{.State.OOMKilled}} restarts={{.RestartCount}}' "$cid")," \
+    "память в начале и в конце: $(sed -n '1p;$p' "$out/$name.mem" | awk '{print $2}' | paste -sd' ' -)"
+  docker exec "$cid" pgrep -c llama-server >/dev/null 2>&1 || echo "$name: llama-server не работает к концу прогона" >&2
   docker rm -f "$cid" >/dev/null
   cid=""
 done

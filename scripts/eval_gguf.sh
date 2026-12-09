@@ -19,7 +19,7 @@ if curl -s --max-time 1 -o /dev/null "http://127.0.0.1:$PORT/health"; then
   echo "Порт $PORT уже занят. Задайте другой PORT для этого прогона." >&2
   exit 1
 fi
-llama-server -m "$MODEL" -ngl 0 --host 127.0.0.1 --port "$PORT" -t "${LLAMA_THREADS:-4}" -tb "${LLAMA_THREADS:-4}" -np 1 -c 4096 >"$LOG" 2>&1 &
+llama-server -m "$MODEL" -ngl 0 --host 127.0.0.1 --port "$PORT" -t "${LLAMA_THREADS:-4}" -tb "${LLAMA_THREADS:-4}" -np 1 -c 4096 --cache-ram "${LLAMA_CACHE_RAM:-0}" >"$LOG" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 deadline=$((SECONDS + 60))
