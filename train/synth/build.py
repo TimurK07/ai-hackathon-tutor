@@ -33,11 +33,13 @@ HOLDOUT_SIBLINGS = {
 }
 
 
+# Дополнительные модули gen_<предмет>_<буква>.py по 8 тем. Список явный, чтобы
+# data/synth_train.csv однозначно воспроизводился из ревизии.
+EXTRA_MODULES = ["gen_math_b", "gen_physics_a", "gen_physics_b", "gen_chemistry_b", "gen_informatics_b"]
+
+
 def extra_modules() -> list[str]:
-    """Дополнительные модули gen_<предмет>_<буква>.py (по 7–8 тем в каждом)."""
-    base = {f"gen_{s}" for s in SUBJECTS}
-    names = sorted(p.stem for p in (ROOT / "train" / "synth").glob("gen_*.py"))
-    return [n for n in names if n not in base]
+    return list(EXTRA_MODULES)
 
 
 def existing_topics() -> set[str]:
