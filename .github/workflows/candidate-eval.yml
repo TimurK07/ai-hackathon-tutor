@@ -1,0 +1,39 @@
+name: Candidate answers
+# Ответы нескольких GGUF на отложенных темах, задачах переноса и открытой сотне —
+# в образе решения, в лимитах ТЗ. Список файлов — speedtest/eval.txt («тег файл sha256»),
+# файлы берутся из черновика релиза.
+on:
+  push:
+    branches: [release/fast-head]
+    paths:
+      - '.github/workflows/candidate-eval.yml'
+      - 'speedtest/eval.txt'
+
+permissions:
+  contents: write  # нужно, чтобы видеть черновик релиза с файлами для замера
+
+jobs:
+  answers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скачать модели
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p speedtest/files
+          grep -v '^#' speedtest/eval.txt | while read -r tag file sha; do
+            [ -n "$file" ] || continue
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir speedtest/files --clobber
+            printf '%s  %s\n' "$sha" "speedtest/files/$file" | sha256sum -c -
+          done
+      - name: Ответы кандидатов
+        run: |
+          mapfile -t files < <(grep -v '^#' speedtest/eval.txt | awk 'NF==3 {print "speedtest/files/" $2}')
+          bash scripts/eval_candidates.sh speedtest/eval-out "${files[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-answers
+          path: speedtest/eval-out
