@@ -53,11 +53,25 @@ if [ "$IMATRIX" = "1" ]; then
 fi
 
 # 4. квантование
-for q in $QUANTS; do
+# Суффикс -E<N> задаёт тип таблицы эмбеддингов. У Qwen3.5-0.8B она общая с выходным слоем
+# (208 МБ в Q6_K) и читается целиком на каждом токене, поэтому её тип заметно влияет на скорость.
+# Например, Q4_K_M-E4 — это Q4_K_M с эмбеддингами q4_K.
+for name in $QUANTS; do
+  q="${name%%-E*}"
+  EMB_ARGS=()
+  if [ "$name" != "$q" ]; then
+    case "${name##*-E}" in
+      4) EMB_ARGS=(--token-embedding-type q4_K) ;;
+      5) EMB_ARGS=(--token-embedding-type q5_K) ;;
+      6) EMB_ARGS=(--token-embedding-type q6_K) ;;
+      8) EMB_ARGS=(--token-embedding-type q8_0) ;;
+      *) echo "Неизвестный тип эмбеддингов в $name" >&2; exit 1 ;;
+    esac
+  fi
   if [ "$q" = "Q8_0" ]; then
-    "$quantize" "$OUT/model-bf16.gguf" "$OUT/model-$q.gguf" "$q" 2>&1 | tail -n 1
+    "$quantize" ${EMB_ARGS[@]+"${EMB_ARGS[@]}"} "$OUT/model-bf16.gguf" "$OUT/model-$name.gguf" "$q" 2>&1 | tail -n 1
   else
-    "$quantize" "${IMX_ARGS[@]}" "$OUT/model-bf16.gguf" "$OUT/model-$q.gguf" "$q" 2>&1 | tail -n 1
+    "$quantize" "${IMX_ARGS[@]}" ${EMB_ARGS[@]+"${EMB_ARGS[@]}"} "$OUT/model-bf16.gguf" "$OUT/model-$name.gguf" "$q" 2>&1 | tail -n 1
   fi
 done
 

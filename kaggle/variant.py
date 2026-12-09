@@ -26,10 +26,14 @@ def main():
     parser.add_argument("suffix")
     parser.add_argument("train_args")
     parser.add_argument("--revision", help="full Git commit containing the training code and data")
-    parser.add_argument("--quant", choices=["Q8_0", "Q6_K", "Q5_K_M", "Q4_K_M"], action="append")
+    parser.add_argument("--quant", action="append",
+                        help="Q8_0, Q6_K, Q5_K_M or Q4_K_M, optionally with -E4/-E5/-E6/-E8 embedding type")
     args = parser.parse_args()
     if args.revision and not re.fullmatch(r"[a-f0-9]{40}", args.revision):
         parser.error("--revision must be a full Git commit")
+    for quant in args.quant or []:
+        if not re.fullmatch(r"(Q8_0|Q6_K|Q5_K_M|Q4_K_M)(-E[4568])?", quant):
+            parser.error(f"unsupported quant {quant}")
     src = Path(__file__).resolve().parent
     if args.out.resolve() == src:
         parser.error("use a separate output directory")
