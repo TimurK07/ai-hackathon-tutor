@@ -1,7 +1,8 @@
 name: Candidate answers
 # Ответы нескольких GGUF на отложенных темах, задачах переноса и открытой сотне —
 # в образе решения, в лимитах ТЗ. Список файлов — speedtest/eval.txt («тег файл sha256»),
-# файлы берутся из черновика релиза. Каждый файл идёт на своём раннере параллельно,
+# файлы берутся из черновика релиза. Необязательные поля после sha256 — переменные
+# окружения сервиса для этой модели, например RELATION_HINT=1. Каждый файл идёт на своём раннере параллельно,
 # поэтому время ответа между файлами не сравнивается (для скорости — quant-speed.yml).
 on:
   push:
@@ -22,8 +23,8 @@ jobs:
       - uses: actions/checkout@v4
       - id: list
         run: |
-          models=$(grep -v '^#' speedtest/eval.txt | awk 'NF==3' |
-            jq -R -s -c 'split("\n") | map(select(length > 0) | split(" ") | {tag: .[0], file: .[1], sha: .[2]})')
+          models=$(grep -v '^#' speedtest/eval.txt | awk 'NF>=3' |
+            jq -R -s -c 'split("\n") | map(select(length > 0) | split(" ") | {tag: .[0], file: .[1], sha: .[2], env: (.[3:] | join(" "))})')
           echo "models=$models" >> "$GITHUB_OUTPUT"
 
   answers:
@@ -45,7 +46,7 @@ jobs:
             --pattern "${{ matrix.model.file }}" --dir speedtest/files --clobber
           printf '%s  %s\n' "${{ matrix.model.sha }}" "speedtest/files/${{ matrix.model.file }}" | sha256sum -c -
       - name: Ответы кандидата
-        run: bash scripts/eval_candidates.sh speedtest/eval-out "speedtest/files/${{ matrix.model.file }}"
+        run: env ${{ matrix.model.env }} bash scripts/eval_candidates.sh speedtest/eval-out "speedtest/files/${{ matrix.model.file }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -114,7 +114,12 @@ def main() -> None:
     ap.add_argument("--hub-kernels", choices=["auto", "on", "off"], default="auto",
                     help="ядра FLA из kernels-community для Gated DeltaNet (только CUDA)")
     ap.add_argument("--dry-run", action="store_true", help="только шаги обучения, без сохранения")
+    ap.add_argument("--relation-hint", action="store_true",
+                    help="строка о связи ответа ученика с верным в промпте (как RELATION_HINT=1 в сервисе)")
     args = ap.parse_args()
+    if args.relation_hint:
+        import app.relation
+        app.relation.ENABLED = True
 
     if args.hub_kernels == "auto":
         args.hub_kernels = "off"
@@ -204,6 +209,7 @@ def main() -> None:
         "epochs": args.epochs, "lr": lr, "train_rows": len(train_ds),
         "train_files": args.train, "hub_kernels": args.hub_kernels,
         "batch": args.batch, "accum": args.accum, "precision": "bf16" if bf16 else "fp16" if fp16 else "fp32",
+        "relation_hint": args.relation_hint,
         "eval": metrics,
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     print("сохранено в", out)

@@ -27,7 +27,8 @@ for model in "$@"; do
   cp "$model" models/model.gguf
   docker build -q --platform linux/amd64 -t "tutor-eval:$name" . >/dev/null
   env_args=()
-  [[ -z "${LLAMA_CACHE_RAM:-}" ]] || env_args=(-e "LLAMA_CACHE_RAM=$LLAMA_CACHE_RAM")
+  [[ -z "${LLAMA_CACHE_RAM:-}" ]] || env_args+=(-e "LLAMA_CACHE_RAM=$LLAMA_CACHE_RAM")
+  [[ -z "${RELATION_HINT:-}" ]] || env_args+=(-e "RELATION_HINT=$RELATION_HINT")
   cid=$(docker run -d --platform linux/amd64 --network "$net" --network-alias tutor \
     --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swap=8g \
     --read-only --tmpfs /tmp:size=512m ${env_args[@]+"${env_args[@]}"} "tutor-eval:$name")

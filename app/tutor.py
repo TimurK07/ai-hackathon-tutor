@@ -25,6 +25,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app import dilution, expectation, media_size, momentum, proportions
+from app.relation import mentions_relation
+from app.relation import prompt_line as relation_line
 from app.conversions import checked_conversion
 from app.derivative import correct_derivative
 from app.geometry import triangle_feedback
@@ -139,7 +141,8 @@ def load_fewshot(path: Path | None = None, k: int = 2) -> list[dict]:
 
 def user_message(row: dict) -> str:
     lang = row["language"]
-    verdict = "верный" if student_is_right(row) else "неверный"
+    right = student_is_right(row)
+    verdict = "верный" if right else "неверный"
     return (
         f"Предмет: {row['subject']}\n"
         f"Язык ответа: {LANG_NAMES.get(lang, lang)} ({lang})\n"
@@ -147,7 +150,7 @@ def user_message(row: dict) -> str:
         f"Верный ответ: {row['correct_answer']}\n"
         f"Ответ ученика: {row['student_answer']}\n"
         f"Ответ ученика {verdict}."
-    )
+    ) + relation_line(row, right)
 
 
 def reference_json(row: dict) -> str:
@@ -312,7 +315,7 @@ def sanitize(ans: TutorAnswer | None, row: dict) -> TutorAnswer:
         return fb  # ответ не на том языке — запись получила бы 0
 
     def leaks(text: str) -> bool:
-        return reveals_result(text, row["correct_answer"], row["task"])
+        return reveals_result(text, row["correct_answer"], row["task"]) or mentions_relation(text)
 
     diagnosis = clarify_verdict(ans.diagnosis, row) if ans.diagnosis and not leaks(ans.diagnosis) else fb.diagnosis
     converted = (checked_conversion(hint, row.get("language", "ru")) for hint in ans.hint_steps)
