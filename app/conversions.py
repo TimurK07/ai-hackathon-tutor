@@ -17,10 +17,22 @@ _NAMES = {form: symbol for symbol, words in {
     "кг": "килограмм килограмма килограммов", "с": "секунда секунды секунд",
     "мин": "минута минуты минут минуту", "ч": "час часа часов сағат",
 }.items() for form in words.split()}
-_SCALES = {**_UNITS, **_DATA}
-_NUMBER = r"([0-9]{1,12}(?:[,.][0-9]{1,8})?)"
-_UNIT = r"([^\W\d_]+(?:/[^\W\d_]+)?)"
-_EQUALITY = re.compile(rf"{_NUMBER}\s*{_UNIT}\s*=\s*{_NUMBER}\s*{_UNIT}[.!]?")
+_SCALES = {**_UNITS, **_DATA, "л": ("volume", Fraction(1, 1000)),
+           "мл": ("volume", Fraction(1, 1_000_000))}
+for _length in ("км", "м", "дм", "см", "мм"):
+    _scale = _UNITS[_length][1]
+    _SCALES[_length + "²"] = ("area", _scale ** 2)
+    _SCALES[_length + "³"] = ("volume", _scale ** 3)
+
+# Разделяем мантиссу и порядок, чтобы при записи 3·10⁻⁴ точность
+# округления тоже была порядка 10⁻⁴. Поддерживаем только явные степени.
+_SUPER = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻−", "0123456789+--")
+_MANTISSA = r"[0-9]{1,12}(?:[,.][0-9]{1,8})?"
+_ORDER = r"(?:[eEеЕ][+−-]?[0-9]{1,2}|\s*[·×*]\s*10(?:\^[+−-]?[0-9]{1,2}|[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]{1,2}))"
+_NUMBER = rf"{_MANTISSA}(?:{_ORDER})?"
+_VALUE = re.compile(rf"({_MANTISSA})({_ORDER})?")
+_UNIT = r"[^\W\d_]+(?:[²³]|\^[23]|[23]|/[^\W\d_]+)?"
+_EQUALITY = re.compile(rf"({_NUMBER})\s*({_UNIT})\s*=\s*({_NUMBER})\s*({_UNIT})[.!]?")
 # Бесспорные подписи и повелительные инструкции. Категоричное равенство
 # в цитате, предположении или вопросе может быть объектом обсуждения.
 _WORD = r"[а-яёәіңғүұқөһ]+"
@@ -50,6 +62,23 @@ _GENERAL = (
 )
 
 
+def _measurement(raw: str) -> tuple[Fraction, Fraction]:
+    mantissa, order = _VALUE.fullmatch(raw).groups()
+    places = len(mantissa.replace(",", ".").partition(".")[2])
+    exponent = 0
+    if order:
+        # Нормализуем только порядок: символы ²/³ в обозначениях единиц несут другой смысл.
+        order = re.sub(r"\s+", "", order).translate(_SUPER)
+        exponent = int(re.sub(r"^(?:[eEеЕ]|[·×*]10\^?)", "", order))
+    scale = Fraction(10) ** exponent
+    return Fraction(mantissa.replace(",", ".")) * scale, scale / (2 * 10 ** places)
+
+
+def _unit(raw: str) -> str:
+    unit = _NAMES.get(raw.casefold(), raw)
+    return re.sub(r"\^?([23])$", lambda m: "²" if m[1] == "2" else "³", unit)
+
+
 def checked_conversion(hint: str, language: str) -> str:
     if "=" not in hint or language not in ("ru", "kk"):
         return hint
@@ -61,22 +90,28 @@ def checked_conversion(hint: str, language: str) -> str:
     match = _EQUALITY.fullmatch(body.strip())
     if not match:
         return hint
-    left, right = (_NAMES.get(unit.casefold(), unit) for unit in (match[2], match[4]))
+    left, right = _unit(match[2]), _unit(match[4])
     if left == right or left not in _SCALES or right not in _SCALES:
         return hint
     l_kind, l_scale = _SCALES[left]
     r_kind, r_scale = _SCALES[right]
     if l_kind != r_kind or l_scale == r_scale:
         return hint
-    lhs, rhs = (Fraction(raw.replace(",", ".")) for raw in (match[1], match[3]))
+    lhs, _ = _measurement(match[1])
+    rhs, tolerance = _measurement(match[3])
     true_rhs = lhs * l_scale / r_scale
-    # Допускаем округление до последнего показанного знака в результате.
-    places = len(match[3].replace(",", ".").partition(".")[2])
-    if abs(true_rhs - rhs) <= Fraction(1, 2 * 10 ** places):
+    if abs(true_rhs - rhs) <= tolerance:
         return hint
     guidance = _GENERAL
     if (left, right) == ("бит", "байт"):
         guidance = _BIT_TO_BYTE
     elif (left, right) == ("байт", "бит"):
         guidance = _BYTE_TO_BIT
+    elif l_kind in ("area", "volume") and left.endswith(("²", "³")) and right.endswith(("²", "³")):
+        if l_kind == "volume":
+            guidance = ("Найди коэффициент перевода длин, затем возведи его в куб для перевода объёма.",
+                        "Ұзындық бірліктерінің қатынасын тап. Көлемді түрлендіру үшін сол қатынасты кубта.")
+        else:
+            guidance = ("Найди коэффициент перевода длин, затем возведи его в квадрат для перевода площади.",
+                        "Ұзындық бірліктерінің қатынасын тап. Ауданды түрлендіру үшін сол қатынасты квадратта.")
     return guidance[language == "kk"]

@@ -28,6 +28,18 @@ class ConversionTests(unittest.TestCase):
             with self.subTest(hint=hint):
                 self.assertEqual(checked_conversion(hint, "ru"), hint)
 
+    def test_area_volume_and_scientific_notation(self):
+        for hint in ("Переведи объём в кубические метры: 200 см³ = 2·10⁻⁷ м³",
+                     "15 см² = 0,15 м²", "40 мм^3 = 4E-6 м3", "3 л = 30000 мл"):
+            for language in ("ru", "kk"):
+                with self.subTest(hint=hint, language=language):
+                    self.assertNotEqual(checked_conversion(hint, language), hint)
+        for hint in ("200 см³ = 2·10⁻⁴ м³", "5 мл = 5 см³",
+                     "1,5 дм² = 150 см²", "1 мм3 = 1е−9 м^3", "3 м = 300 см²",
+                     "Проверь: 2 м³ = 2 см³.", "2·10⁻⁴ м³ = (2/100)³ см³"):
+            with self.subTest(hint=hint):
+                self.assertEqual(checked_conversion(hint, "ru"), hint)
+
     def test_scope_does_not_rewrite_diagnosis_or_question(self):
         row = {"language": "ru", "task": "Сравни записи.", "student_answer": "2", "correct_answer": "64"}
         before = TutorAnswer("Ты записал ложное равенство: 16 бит = 8 байт.",

@@ -1,6 +1,8 @@
 name: Tutor CPU check
 on:
   pull_request:
+    paths-ignore:
+      - 'BENCH_REPORT.md'
   workflow_dispatch:
     inputs:
       model_tag:
@@ -19,8 +21,12 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      TEAM_BENCH: ${{ github.event_name == 'workflow_dispatch' || (github.head_ref == 'validation/cpu-bench' && github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Проверить обработку ответов
         run: |
           python3 -m unittest discover -s tests -v
@@ -28,21 +34,21 @@ jobs:
           bash -n scripts/eval_gguf.sh
           bash -n docker/entrypoint.sh
       - name: Проверить контракт образа на базовой модели
-        if: github.event_name == 'pull_request'
+        if: env.TEAM_BENCH != 'true'
         run: bash scripts/verify_docker.sh --smoke
       - name: Проверить модель команды из релиза
-        if: github.event_name == 'workflow_dispatch'
+        if: env.TEAM_BENCH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          MODEL_TAG: ${{ inputs.model_tag }}
-          MODEL_SHA256: ${{ inputs.model_sha256 }}
+          MODEL_TAG: ${{ inputs.model_tag || 'v0.1.0-q5-rc.1' }}
+          MODEL_SHA256: ${{ inputs.model_sha256 || '6bbd83046844cc01dffc8ad88f6a49baf86f574224ccceec32355c6f2057cc03' }}
         run: |
           [[ "$MODEL_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]
           gh release download --repo "$GITHUB_REPOSITORY" --pattern model.gguf --dir models -- "$MODEL_TAG"
           printf '%s  %s\n' "$MODEL_SHA256" models/model.gguf | sha256sum -c -
           make docker-verify
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
+        if: env.TEAM_BENCH == 'true'
         with:
           name: tutor-final-bench
           path: |

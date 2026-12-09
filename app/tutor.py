@@ -24,6 +24,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app import dilution, expectation, media_size, momentum
 from app.conversions import checked_conversion
 from app.derivative import correct_derivative
 from app.geometry import triangle_feedback
@@ -363,6 +364,9 @@ class LlamaCppBackend:
         return resp.json()["choices"][0]["message"]["content"]
 
 
+_SUBJECT_CHECKS = {"chemistry": dilution.feedback, "informatics": media_size.feedback, "physics": momentum.feedback}
+
+
 BACKENDS = {"rule": RuleBackend, "hf": HFBackend, "llamacpp": LlamaCppBackend}
 
 
@@ -386,8 +390,15 @@ class Tutor:
             raw = f"ERROR: {exc}"
         parsed = parse_answer(raw)
         if not isinstance(self.backend, RuleBackend):
-            correct_derivative(row, parsed)
-            verified = triangle_feedback(row, student_is_right(row))
+            verified = None
+            subject = row.get("subject")
+            if len(row["task"]) <= 2000:
+                if subject == "math":
+                    verified = triangle_feedback(row, student_is_right(row)) or expectation.feedback(row)
+                    if verified is None:
+                        correct_derivative(row, parsed)
+                elif subject in _SUBJECT_CHECKS:
+                    verified = _SUBJECT_CHECKS[subject](row)
             if verified is not None:
                 parsed = TutorAnswer(**verified)
         return sanitize(parsed, row), raw

@@ -4,11 +4,11 @@
 
 ## Запуск модели
 
-Понадобятся Docker с поддержкой `linux/amd64`, четыре доступных ядра CPU и 8 ГБ памяти для контейнера. Поместите оригинальный GGUF команды в `models/model.gguf` перед сборкой. Для кандидата Q5_K_M из интерактивного обучения можно использовать следующие команды из корня репозитория.
+Понадобятся Docker с поддержкой `linux/amd64`, четыре доступных ядра CPU и 8 ГБ памяти для контейнера. Поместите оригинальный GGUF команды в `models/model.gguf` перед сборкой. Кандидат Q5_K_M доступен в [предварительном релизе команды](https://github.com/TimurK07/ai-hackathon-tutor/releases/tag/v0.1.0-q5-rc.1). Из корня репозитория выполните
 
 ```bash
-cp runs/synth/model-Q5_K_M.gguf models/model.gguf
-shasum -a 256 models/model.gguf
+curl -fL --retry 3 -o models/model.gguf https://github.com/TimurK07/ai-hackathon-tutor/releases/download/v0.1.0-q5-rc.1/model.gguf
+printf '%s  %s\n' 6bbd83046844cc01dffc8ad88f6a49baf86f574224ccceec32355c6f2057cc03 models/model.gguf | shasum -a 256 -c -
 make docker-build
 make docker-run
 ```
