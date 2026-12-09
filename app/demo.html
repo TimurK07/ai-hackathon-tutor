@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>ИИ-репетитор · End Chain</title>
+<style>
+:root { color-scheme:light; --ink:#172d36; --muted:#465d63; --line:#c9d4d3; --teal:#126052; --surface:#fff; --page:#f1f5f3; font:17px/1.5 "Inter",system-ui,sans-serif; color:var(--ink); background:var(--page) }
+* { box-sizing:border-box }
+body { margin:0 }
+header { background:#162f37; color:#fff }
+.bar, main { width:min(100% - 2.5rem,78rem); margin:auto }
+.bar { min-height:4.2rem; display:flex; align-items:center; justify-content:space-between; gap:1rem }
+.brand { font-size:1.12rem; font-weight:700; letter-spacing:.015em }
+.lang { display:flex; gap:.3rem }
+button, select, textarea, input { font:inherit; color:inherit }
+button, select, summary { cursor:pointer }
+.lang button { border:1px solid #8ca5a8; background:transparent; color:#fff; border-radius:.45rem; padding:.3rem .8rem }
+.lang button[aria-pressed="true"] { background:#d2f2e3; border-color:#d2f2e3; color:#10342f }
+main { padding:1.45rem 0 2rem }
+h1,h2,h3,p { margin:0 }
+h1 { font-size:clamp(2rem,3.6vw,3.2rem); letter-spacing:-.044em; line-height:1.13; margin-bottom:1.35rem }
+h2 { font-size:1.34rem; letter-spacing:-.018em }
+h3 { font-size:1rem; color:var(--teal); margin-bottom:.28rem }
+.grid { display:grid; grid-template-columns:minmax(0, .94fr) minmax(0, 1.06fr); gap:1.15rem; align-items:start }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:.8rem; padding:clamp(1.05rem,2vw,1.7rem) }
+form { display:grid; gap:.85rem }
+.row { display:grid; grid-template-columns:1.2fr 1fr; gap:.85rem }
+label { display:block; font-weight:650; margin-bottom:.28rem }
+input,select,textarea { width:100%; border:1px solid #90a4a4; border-radius:.38rem; background:#fff; padding:.46rem .65rem }
+textarea { display:block; min-height:5.6rem; resize:vertical }
+summary { width:fit-content; font-weight:550; color:var(--muted); padding:.1rem 0 }
+details > div { margin-top:.45rem }
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible,h2:focus-visible { outline:3px solid #147fcb; outline-offset:3px }
+.send { width:fit-content; min-height:2.6rem; padding:.48rem 1.25rem; border:0; border-radius:.42rem; background:var(--teal); color:white; font-weight:650 }
+.send:hover { background:#0c4b41 }
+.send:disabled { opacity:.65; cursor:wait }
+.result { border-top:4px solid var(--teal) }
+.result-head { display:flex; gap:1rem; justify-content:space-between; align-items:baseline; flex-wrap:wrap }
+#duration { color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap }
+#status { color:var(--muted); margin-top:.75rem }
+#status:empty { display:none }
+#status[data-state="error"] { color:#932d20 }
+#fields article { border-top:1px solid var(--line); margin-top:1rem; padding-top:.85rem }
+#fields p,li { font-size:clamp(1.05rem,1.5vw,1.27rem); line-height:1.48; overflow-wrap:anywhere; white-space:pre-line }
+ol { margin:.25rem 0 0; padding-inline-start:1.55rem }
+li + li { margin-top:.3rem }
+li::marker { color:var(--teal); font-weight:700 }
+[hidden] { display:none!important }
+@media(max-width:760px) { .bar,main { width:min(100% - 1.4rem,39rem) } .grid { grid-template-columns:1fr } main { padding-top:1.15rem } }
+@media(max-width:440px) { .row { grid-template-columns:1fr; gap:.75rem } .lang button { padding:.3rem .5rem } }
+</style>
+</head>
+<body>
+<header><div class="bar"><span class="brand">End Chain</span>
+<div class="lang" role="group" id="languages" aria-label="Язык интерфейса и ответа">
+<button type="button" data-lang="ru" lang="ru" aria-pressed="true">Русский</button>
+<button type="button" data-lang="kk" lang="kk" aria-pressed="false">Қазақша</button></div></div></header>
+<main><h1 data-i="title">ИИ-репетитор</h1>
+<div class="grid">
+<section class="card"><form id="form" novalidate>
+<h2 data-i="inputHeading">Задача</h2>
+<div class="row">
+<div><label for="preset" data-i="example">Пример</label><select id="preset">
+<option value="ru" data-i="derivative">Производная · RU</option><option value="kk" data-i="triangle">Треугольник · KK</option><option value="custom" data-i="custom">Своя задача</option>
+</select></div>
+<div><label for="subject" data-i="subject">Предмет</label><select id="subject">
+<option value="math" data-i="math">Математика</option><option value="physics" data-i="physics">Физика</option><option value="chemistry" data-i="chemistry">Химия</option><option value="informatics" data-i="informatics">Информатика</option>
+</select></div></div>
+<div><label for="task" data-i="task">Условие</label><textarea id="task" required></textarea></div>
+<div><label for="student" data-i="student">Ответ ученика</label><input id="student" required autocomplete="off"></div>
+<details id="teacher"><summary data-i="teacher">Для преподавателя</summary>
+<div><label for="reference" data-i="reference">Эталонный ответ</label><input id="reference" required autocomplete="off"></div></details>
+<button class="send" id="send" type="submit" data-i="send">Получить подсказку</button>
+</form></section>
+<section class="card result" aria-labelledby="outputHeading"><div class="result-head">
+<h2 id="outputHeading" tabindex="-1" data-i="outputHeading">Ответ репетитора</h2><span id="duration"></span></div>
+<p id="status" role="status" aria-live="polite"></p>
+<div id="fields" hidden>
+<article><h3 data-i="diagnosis">Разбор ответа</h3><p id="diagnosis"></p></article>
+<article><h3 data-i="steps">Шаги решения</h3><ol id="steps"></ol></article>
+<article><h3 data-i="question">Проверочный вопрос</h3><p id="question"></p></article>
+</div></section>
+</div></main>
+<script>
+'use strict';
+const copy = {
+  ru: {title:'ИИ-репетитор',languages:'Язык интерфейса и ответа', inputHeading:'Задача',example:'Пример',derivative:'Производная · RU',triangle:'Треугольник · KK',custom:'Своя задача',subject:'Предмет',math:'Математика',physics:'Физика',chemistry:'Химия',informatics:'Информатика',task:'Условие',student:'Ответ ученика',teacher:'Для преподавателя',reference:'Эталонный ответ',send:'Получить подсказку',outputHeading:'Ответ репетитора',diagnosis:'Разбор ответа',steps:'Шаги решения',question:'Проверочный вопрос',idle:'Отправьте задачу, чтобы увидеть разбор.',waiting:'Репетитор готовит ответ…',failed:'Не удалось получить ответ. Проверьте соединение с сервисом и повторите запрос.',invalid:'Сервис вернул неполный ответ. Повторите запрос.',timeout:'Время ожидания истекло. Повторите запрос.',fallback:'Модель не ответила. Сервис показал резервную подсказку.',required:'Заполните это поле.',time:'Время ответа',unit:'с'},
+  kk: {title:'ЖИ-репетитор',languages:'Интерфейс пен жауаптың тілі',inputHeading:'Есеп',example:'Мысал',derivative:'Туынды · RU',triangle:'Үшбұрыш · KK',custom:'Өз есебім',subject:'Пән',math:'Математика',physics:'Физика',chemistry:'Химия',informatics:'Информатика',task:'Есептің шарты',student:'Оқушының жауабы',teacher:'Мұғалімге арналған',reference:'Дұрыс жауап',send:'Көмек алу',outputHeading:'Репетитордың жауабы',diagnosis:'Жауапты талдау',steps:'Шешу қадамдары',question:'Тексеру сұрағы',idle:'Талдауды көру үшін есепті жіберіңіз.',waiting:'Репетитор жауап дайындап жатыр…',failed:'Жауап алынбады. Қызметпен байланысты тексеріп, қайта жіберіңіз.',invalid:'Толық жауап алынбады. Сұрауды қайта жіберіңіз.',timeout:'Күту уақыты аяқталды. Сұрауды қайта жіберіңіз.',fallback:'Модель жауап бермеді. Қызмет қосалқы нұсқауды көрсетті.',required:'Бұл өрісті толтырыңыз.',time:'Жауап беру уақыты',unit:'с'}
+};
+const presets = {
+  ru: {task:'Высота платформы описана функцией h(t) = (3t + 2)². Найдите h′(2).', reference:'48', student:'16'},
+  kk: {task:'Үшбұрыштың екі қабырғасының ұзындықтары 5 см және 8 см. Олардың арасындағы бұрыш 60°. Үшінші қабырғаның ұзындығын сантиметрмен тап.', reference:'7', student:'7'}
+};
+const byId = id => document.getElementById(id);
+let lang = 'ru', pending = null;
+function status(key, state = '') {
+  byId('status').textContent = key ? copy[lang][key] : '';
+  byId('status').dataset.state = state;
+}
+function clearOutput() {
+  if (pending) pending.abort();
+  pending = null;
+  byId('send').disabled = false;
+  byId('fields').hidden = true;
+  byId('duration').textContent = '';
+  status('idle');
+}
+function setLanguage(value) {
+  lang = value;
+  document.documentElement.lang = lang;
+  document.title = copy[lang].title + ' · End Chain';
+  document.querySelectorAll('[data-i]').forEach(el => { el.textContent = copy[lang][el.dataset.i]; });
+  document.querySelectorAll('[data-lang]').forEach(el => el.setAttribute('aria-pressed', el.dataset.lang === lang));
+  byId('languages').setAttribute('aria-label', copy[lang].languages);
+  clearOutput();
+}
+function setPreset(value) {
+  const preset = presets[value];
+  if (preset) setLanguage(value);
+  else clearOutput();
+  byId('preset').value = value;
+  byId('subject').value = 'math';
+  for (const id of ['task','student','reference']) {
+    byId(id).value = preset ? preset[id] : '';
+    byId(id).setCustomValidity('');
+  }
+  byId('teacher').open = false;
+  if (!preset) byId('task').focus();
+}
+byId('preset').addEventListener('change', e => setPreset(e.target.value));
+document.querySelectorAll('[data-lang]').forEach(button => button.addEventListener('click', () => {
+  if (lang !== button.dataset.lang) {
+    byId('preset').value = 'custom';
+    setLanguage(button.dataset.lang);
+  }
+}));
+for (const id of ['subject','task','student','reference']) {
+  byId(id).addEventListener('input', e => {
+    byId('preset').value = 'custom';
+    e.target.setCustomValidity('');
+    clearOutput();
+  });
+}
+function validateAnswer(data) {
+  return data && [data.diagnosis, data.check_question].every(s => typeof s === 'string' && s.trim())
+    && Array.isArray(data.hint_steps) && data.hint_steps.length >= 2 && data.hint_steps.length <= 4
+    && data.hint_steps.every(s => typeof s === 'string' && s.trim());
+}
+byId('form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (pending) return;
+  for (const id of ['task','student','reference']) {
+    const field = byId(id);
+    if (!field.value.trim()) {
+      if (id === 'reference') byId('teacher').open = true;
+      field.setCustomValidity(copy[lang].required);
+      field.reportValidity();
+      field.focus();
+      return;
+    }
+  }
+  byId('teacher').open = false;
+  byId('fields').hidden = true;
+  byId('duration').textContent = '';
+  byId('send').disabled = true;
+  status('waiting');
+  const ctrl = new AbortController();
+  pending = ctrl;
+  const started = performance.now();
+  const timer = setTimeout(() => ctrl.abort(), 32000);
+  try {
+    const payload = {subject:byId('subject').value,language:lang,task:byId('task').value.trim(),
+      correct_answer:byId('reference').value.trim(),student_answer:byId('student').value.trim()};
+    const response = await fetch('/tutor', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload), signal:ctrl.signal});
+    if (!response.ok) throw new Error('failed');
+    let data;
+    try { data = await response.json(); } catch { throw new Error('invalid'); }
+    if (pending !== ctrl) return;
+    if (!validateAnswer(data)) throw new Error('invalid');
+    byId('diagnosis').textContent = data.diagnosis;
+    byId('question').textContent = data.check_question;
+    byId('steps').replaceChildren(...data.hint_steps.map(s => {
+      const li = document.createElement('li'); li.textContent = s; return li;
+    }));
+    byId('fields').hidden = false;
+    const fallback = response.headers.get('X-Tutor-Backend-Error') === '1';
+    status(fallback ? 'fallback' : '', fallback ? 'error' : '');
+    byId('outputHeading').focus();
+  } catch (err) {
+    if (pending === ctrl) status(ctrl.signal.aborted ? 'timeout' : err.message === 'invalid' ? 'invalid' : 'failed', 'error');
+  } finally {
+    clearTimeout(timer);
+    if (pending === ctrl) {
+      const seconds = ((performance.now() - started) / 1000).toLocaleString(lang, {maximumFractionDigits:2});
+      byId('duration').textContent = copy[lang].time + ' · ' + seconds + ' ' + copy[lang].unit;
+      byId('send').disabled = false;
+      pending = null;
+    }
+  }
+});
+setPreset('ru');
+</script>
+</body></html>

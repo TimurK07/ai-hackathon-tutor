@@ -115,6 +115,39 @@ if [[ "$mode" = full ]]; then
   cp "$stage/results.json" bench_results.json
   cp "$stage/BENCH_REPORT.md" BENCH_REPORT.md
   snapshot_metrics "$stage/after.prom"
+  # Запросы /tokenize идут после замера всех задержек и счётчиков генерации.
+  if ! docker exec -i "$cid" python3 -c '
+import json
+import math
+import statistics
+import sys
+
+import requests
+
+rates = []
+total_tokens = 0
+with requests.Session() as session:
+    session.trust_env = False
+    for row in json.load(sys.stdin)["answers"]:
+        latency = row["latency"]
+        if not math.isfinite(latency) or latency <= 0:
+            raise ValueError("Некорректное время HTTP-запроса")
+        answer = row["answer"]
+        text = " ".join([answer["diagnosis"], *answer["hint_steps"], answer["check_question"]])
+        response = session.post("http://127.0.0.1:8081/tokenize", timeout=3,
+                                json={"content": text, "add_special": False, "parse_special": False})
+        response.raise_for_status()
+        tokens = response.json()["tokens"]
+        if not isinstance(tokens, list) or not tokens or not all(type(t) is int for t in tokens):
+            raise ValueError("Токенизатор не вернул список идентификаторов")
+        total_tokens += len(tokens)
+        rates.append(len(tokens) / latency)
+print(json.dumps({"available": True, "requests": len(rates), "final_text_tokens": total_tokens,
+                  "median_tokens_per_http_second": statistics.median(rates)}))
+' < "$stage/results.json" > "$stage/final-text-speed.json"; then
+    echo '{"available":false,"reason":"Не удалось токенизировать все итоговые ответы"}' > "$stage/final-text-speed.json"
+  fi
+
   # b13075: tools/server/server-task.cpp, server_task_result_metrics::to_metrics().
   if ! python3 - "$stage" "$local_hash" <<'PY'
 import json
@@ -151,6 +184,12 @@ try:
                    http_request_seconds=http_seconds, generated_tokens_per_http_second=tokens / http_seconds)
 except (KeyError, ValueError, ZeroDivisionError) as error:
     metrics.update(available=False, reason=f"Нет измерения скорости llama.cpp: {error}")
+metrics["final_answer_speed"] = {
+    **json.loads((stage / "final-text-speed.json").read_text()),
+    "text_format": "diagnosis, каждый hint_steps и check_question через один пробел; без специальных токенов",
+    "selection": "Открытые задачи, прошедшие проверки JSON, языка, утечки и времени HTTP",
+    "filtered_by_positive_judge_score": False,
+}
 output.write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n")
 print(f"{output}: {json.dumps(metrics, ensure_ascii=False)}")
 PY

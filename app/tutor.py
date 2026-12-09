@@ -24,12 +24,13 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app import dilution, expectation, media_size, momentum
+from app import dilution, expectation, media_size, momentum, proportions
 from app.conversions import checked_conversion
 from app.derivative import correct_derivative
 from app.geometry import triangle_feedback
 from app.leak import answers_equivalent, reveals_result
 from app.scalar_feedback import compare_answers, correct_scalar_feedback
+from app.stoichiometry import correct_excess_question
 from app.trace_feedback import correct_trace_feedback
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -433,10 +434,14 @@ class Tutor:
                         correct_derivative(row, parsed)
                 elif subject in _SUBJECT_CHECKS:
                     verified = _SUBJECT_CHECKS[subject](row)
+                if verified is None:
+                    verified = proportions.feedback(row)
             if verified is not None:
                 parsed = TutorAnswer(**verified)
             elif parsed is not None and subject == "informatics":
                 correct_trace_feedback(row, parsed)
             elif parsed is not None and subject in ("chemistry", "physics"):
                 correct_scalar_feedback(row, parsed)
+                if subject == "chemistry":
+                    correct_excess_question(row, parsed)
         return sanitize(parsed, row), raw

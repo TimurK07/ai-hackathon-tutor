@@ -3,7 +3,10 @@
 Запуск: uvicorn app.server:app --host 0.0.0.0 --port 8000
 """
 
+from pathlib import Path
+
 from fastapi import FastAPI, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from app.tutor import Tutor
@@ -19,6 +22,11 @@ class TutorRequest(BaseModel):
     task: str
     correct_answer: str
     student_answer: str
+
+
+@app.get("/demo", response_class=FileResponse)
+def demo():
+    return FileResponse(Path(__file__).with_name("demo.html"), media_type="text/html")
 
 
 @app.get("/health")
