@@ -15,7 +15,7 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd)
 # Процессор раннера: на новых темах ответы зависят от него (другие SIMD-ядра дают
 # другие округления, и жадный выбор токена иногда меняется), а скорость тем более.
-{ lscpu 2>/dev/null || sysctl -n machdep.cpu.brand_string; } | grep -m1 -iE "model name|apple|intel|amd" > "$out/cpu.txt" || true
+{ lscpu 2>/dev/null | grep -m1 -i "model name" || sysctl -n machdep.cpu.brand_string; } > "$out/cpu.txt" 2>/dev/null || true
 
 net=$(docker network create --internal "tutor-eval-$$")
 cid=""
