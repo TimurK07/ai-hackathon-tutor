@@ -3,8 +3,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import numpy as np
-from gguf import GGUFReader, GGUFWriter
+try:
+    import numpy as np
+    from gguf import GGUFReader, GGUFWriter
+except ImportError:  # gguf-py и numpy нужны только для обрезки словаря, в CI их нет
+    raise unittest.SkipTest("нет gguf-py или numpy")
 
 from train import trim_vocab
 from train.trim_vocab import (BYTE_DECODER, allowed_text, closure, filter_merges, merge_parents,
