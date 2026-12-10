@@ -1,0 +1,167 @@
+name: JSON prefill A/B
+# Сервис на модели релиза v1.1: с JSON_PREFILL=0 (A) и как в образе, JSON_PREFILL=1 GOMP_SPINCOUNT=300000 (B).
+# Прогон 48559165993 сделан на коммите 1880fff, до включения настроек в Dockerfile: там A — образ
+# без обеих настроек. На раннерах GitHub GOMP_SPINCOUNT=300000 и так значение по умолчанию.
+# JSON_PREFILL: начало ответа `{"diagnosis": "` уходит в промпт, генерация останавливается на `"}`.
+# GOMP_SPINCOUNT=300000 — обычное значение libgomp; на гибридных Intel (12–14 поколение, Core Ultra)
+# libgomp из GCC 14 в базовом образе сам ставит 1, и потоки засыпают на каждом барьере.
+# answers: A и B по очереди на одном раннере отвечают на 292 задачи (открытая сотня,
+# отложенные темы, проверка переноса); считаем совпавшие ответы и прокси-оценку.
+# speed: штатный бенч в порядке A B A B на другом раннере.
+# spin: штатный бенч с GOMP_SPINCOUNT=300000, как в образе, и с 1 — во что обходится гибридный Intel без настройки.
+on:
+  push:
+    branches: [speed/json-prefill]
+    paths:
+      - '.github/workflows/prefill-ab.yml'
+      - 'app/tutor.py'
+
+permissions:
+  contents: read
+
+env:
+  MODEL_TAG: v1.1
+  MODEL_SHA256: 69a9b794a6bc01426e7313ac011af8d1e4420416f53d402f8a8902766a039d8d
+
+jobs:
+  answers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скачать модель
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$MODEL_TAG" --repo "$GITHUB_REPOSITORY" --pattern model.gguf --dir speedtest/dl
+          printf '%s  %s\n' "$MODEL_SHA256" speedtest/dl/model.gguf | sha256sum -c -
+          mkdir -p speedtest/files
+          cp speedtest/dl/model.gguf speedtest/files/base.gguf
+          cp speedtest/dl/model.gguf speedtest/files/prefill.gguf
+      - name: Ответы без и с JSON_PREFILL
+        run: |
+          printf '\nENV JSON_PREFILL=0\n' >> Dockerfile
+          bash scripts/eval_candidates.sh speedtest/ab-out speedtest/files/base.gguf
+          git checkout Dockerfile
+          grep -q 'JSON_PREFILL=1' Dockerfile
+          bash scripts/eval_candidates.sh speedtest/ab-out speedtest/files/prefill.gguf
+      - name: Сравнить ответы
+        run: |
+          python3 - speedtest/ab-out <<'PY'
+          import glob, json, os, sys
+          out = sys.argv[1]
+          sets = sorted({os.path.basename(p).split("--", 1)[1] for p in glob.glob(f"{out}/base--*.json")})
+          total = same = 0
+          for name in sets:
+              a = json.load(open(f"{out}/base--{name}"))["answers"]
+              b = json.load(open(f"{out}/prefill--{name}"))["answers"]
+              assert [r["id"] for r in a] == [r["id"] for r in b], name
+              diff = [x["id"] for x, y in zip(a, b) if x["answer"] != y["answer"]]
+              bad = sum(1 for y in b if not y["json_ok"] or not y["lang_ok"] or y["leak"])
+              total += len(a)
+              same += len(a) - len(diff)
+              ta, tb = (sum(r["latency"] for r in rows) / len(rows) for rows in (a, b))
+              print(f"{name}: совпало {len(a) - len(diff)} из {len(a)}, нарушений у JSON_PREFILL {bad}, "
+                    f"среднее время {ta:.3f} → {tb:.3f} с", f"отличаются: {diff}" if diff else "")
+          print(f"ИТОГО: совпало {same} из {total}")
+          PY
+      - name: Прокси-оценка качества
+        run: |
+          for set in check synth_holdout; do
+            echo "== $set: без JSON_PREFILL, затем с ним"
+            python3 scripts/proxy_score.py "speedtest/ab-out/base--$set.json" "data/$set.csv" "speedtest/ab-out/prefill--$set.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prefill-answers
+          path: speedtest/ab-out
+
+  speed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скачать модель
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$MODEL_TAG" --repo "$GITHUB_REPOSITORY" --pattern model.gguf --dir models --clobber
+          printf '%s  %s\n' "$MODEL_SHA256" models/model.gguf | sha256sum -c -
+      - name: Штатный бенч, порядок A B A B
+        run: |
+          mkdir -p speedtest/speed
+          i=0
+          for name in base prefill base prefill; do
+            i=$((i + 1))
+            git checkout Dockerfile
+            if [ "$name" = base ]; then printf '\nENV JSON_PREFILL=0\n' >> Dockerfile; fi
+            bash scripts/verify_docker.sh
+            dest="speedtest/speed/$i-$name"
+            mkdir -p "$dest"
+            cp bench_results.json BENCH_REPORT.md "$dest/"
+            cp reports/*.llama.json "$dest/" 2>/dev/null || true
+            rm -f reports/*.llama.json
+            python3 - "$dest" <<'PY'
+          import glob, json, sys
+          d = sys.argv[1]
+          for p in glob.glob(f"{d}/*.llama.json"):
+              m = json.load(open(p))
+              f = m.get("final_answer_speed", {})
+              print(d, "decode", round(m.get("decode_tokens_per_second", 0), 2),
+                    "http tok/s", round(m.get("generated_tokens_per_http_second", 0), 2),
+                    "median final", round(f.get("median_tokens_per_http_second", 0), 2),
+                    "final tokens", f.get("final_text_tokens"), "generated", m.get("generated_tokens"))
+          PY
+          done
+          git checkout Dockerfile
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prefill-speed
+          path: speedtest/speed
+
+  spin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скачать модель
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$MODEL_TAG" --repo "$GITHUB_REPOSITORY" --pattern model.gguf --dir models --clobber
+          printf '%s  %s\n' "$MODEL_SHA256" models/model.gguf | sha256sum -c -
+      - name: Штатный бенч, GOMP_SPINCOUNT как в образе и 1
+        run: |
+          mkdir -p speedtest/speed
+          docker run --rm --entrypoint bash ghcr.io/pavlentiyys/ai-hackathon-base:latest -c 'OMP_DISPLAY_ENV=VERBOSE llama-server --version 2>&1 | grep SPINCOUNT; GOMP_SPINCOUNT=1 OMP_DISPLAY_ENV=VERBOSE llama-server --version 2>&1 | grep SPINCOUNT'
+          i=0
+          for name in default spin1 default spin1; do
+            i=$((i + 1))
+            git checkout Dockerfile
+            if [ "$name" = spin1 ]; then printf '\nENV GOMP_SPINCOUNT=1\n' >> Dockerfile; fi
+            bash scripts/verify_docker.sh
+            dest="speedtest/speed/$i-$name"
+            mkdir -p "$dest"
+            cp bench_results.json BENCH_REPORT.md "$dest/"
+            cp reports/*.llama.json "$dest/" 2>/dev/null || true
+            rm -f reports/*.llama.json
+            python3 - "$dest" <<'PY'
+          import glob, json, sys
+          d = sys.argv[1]
+          for p in glob.glob(f"{d}/*.llama.json"):
+              m = json.load(open(p))
+              f = m.get("final_answer_speed", {})
+              print(d, "decode", round(m.get("decode_tokens_per_second", 0), 2),
+                    "http tok/s", round(m.get("generated_tokens_per_http_second", 0), 2),
+                    "median final", round(f.get("median_tokens_per_http_second", 0), 2),
+                    "final tokens", f.get("final_text_tokens"), "generated", m.get("generated_tokens"))
+          PY
+          done
+          git checkout Dockerfile
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spin-speed
+          path: speedtest/speed

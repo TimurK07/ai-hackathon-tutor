@@ -1,0 +1,112 @@
+name: Q4_K A/B
+# Модель релиза v1.1 против той же модели, в которой 24 матрицы Q6_K переведены в Q4_K (kaggle/q4k).
+# answers: обе модели по очереди на одном раннере отвечают на 292 задачи (открытая сотня,
+# отложенные темы, проверка переноса), считаем совпавшие ответы и прокси-оценку.
+# speed: штатный бенч в порядке A B A B на другом раннере, чтобы видеть дрейф скорости.
+# Файлы — speedtest/q4k-ab.txt («тег файл имя sha256»).
+on:
+  push:
+    branches: [speed/q4k]
+    paths:
+      - '.github/workflows/q4k-ab.yml'
+      - 'speedtest/q4k-ab.txt'
+
+permissions:
+  contents: write  # нужно, чтобы видеть черновик релиза с файлом для замера
+
+jobs:
+  answers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скачать модели
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p speedtest/files
+          grep -v '^#' speedtest/q4k-ab.txt | while read -r tag file name sha; do
+            [ -n "$sha" ] || continue
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "speedtest/dl-$name" --clobber
+            mv "speedtest/dl-$name/$file" "speedtest/files/$name.gguf"
+            printf '%s  %s\n' "$sha" "speedtest/files/$name.gguf" | sha256sum -c -
+          done
+      - name: Ответы обеих моделей
+        run: bash scripts/eval_candidates.sh speedtest/ab-out speedtest/files/v11.gguf speedtest/files/q4k.gguf
+      - name: Сравнить ответы
+        run: |
+          python3 - speedtest/ab-out <<'PY'
+          import glob, json, os, sys
+          out = sys.argv[1]
+          sets = sorted({os.path.basename(p).split("--", 1)[1] for p in glob.glob(f"{out}/v11--*.json")})
+          total = same = 0
+          for name in sets:
+              a = json.load(open(f"{out}/v11--{name}"))["answers"]
+              b = json.load(open(f"{out}/q4k--{name}"))["answers"]
+              assert [r["id"] for r in a] == [r["id"] for r in b], name
+              diff = [x["id"] for x, y in zip(a, b) if x["answer"] != y["answer"]]
+              total += len(a)
+              same += len(a) - len(diff)
+              ta, tb = (sum(r["latency"] for r in rows) / len(rows) for rows in (a, b))
+              print(f"{name}: совпало {len(a) - len(diff)} из {len(a)}, среднее время {ta:.3f} → {tb:.3f} с",
+                    f"отличаются: {diff}" if diff else "")
+          print(f"ИТОГО: совпало {same} из {total}")
+          PY
+      - name: Прокси-оценка качества
+        run: |
+          for set in check synth_holdout; do
+            echo "== $set: v1.1, затем Q4_K"
+            python3 scripts/proxy_score.py "speedtest/ab-out/v11--$set.json" "data/$set.csv" "speedtest/ab-out/q4k--$set.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: q4k-answers
+          path: speedtest/ab-out
+
+  speed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скачать модели
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p speedtest/files
+          grep -v '^#' speedtest/q4k-ab.txt | while read -r tag file name sha; do
+            [ -n "$sha" ] || continue
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "speedtest/dl-$name" --clobber
+            mv "speedtest/dl-$name/$file" "speedtest/files/$name.gguf"
+            printf '%s  %s\n' "$sha" "speedtest/files/$name.gguf" | sha256sum -c -
+          done
+      - name: Штатный бенч, порядок A B A B
+        run: |
+          mkdir -p speedtest/speed
+          i=0
+          for name in v11 q4k v11 q4k; do
+            i=$((i + 1))
+            cp "speedtest/files/$name.gguf" models/model.gguf
+            bash scripts/verify_docker.sh
+            dest="speedtest/speed/$i-$name"
+            mkdir -p "$dest"
+            cp bench_results.json BENCH_REPORT.md "$dest/"
+            cp reports/*.llama.json "$dest/" 2>/dev/null || true
+            rm -f reports/*.llama.json
+            python3 - "$dest" <<'PY'
+          import glob, json, sys
+          d = sys.argv[1]
+          for p in glob.glob(f"{d}/*.llama.json"):
+              m = json.load(open(p))
+              f = m.get("final_answer_speed", {})
+              print(d, "decode", round(m.get("decode_tokens_per_second", 0), 2),
+                    "http tok/s", round(m.get("generated_tokens_per_http_second", 0), 2),
+                    "median final", round(f.get("median_tokens_per_http_second", 0), 2),
+                    "final tokens", f.get("final_text_tokens"))
+          PY
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: q4k-speed
+          path: speedtest/speed

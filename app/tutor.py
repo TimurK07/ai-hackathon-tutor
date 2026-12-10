@@ -65,13 +65,32 @@ DIAGNOSIS_OPENERS = {("ru", True): "Верно: ", ("kk", True): "Дұрыс: ",
 
 
 def answer_grammar(row: dict) -> str:
+    grammar = ANSWER_GRAMMAR
     if os.getenv("DIAGNOSIS_OPENER", "0") != "1":
-        return ANSWER_GRAMMAR
+        return grammar
     lang = "kk" if row.get("language") == "kk" else "ru"
     opener = DIAGNOSIS_OPENERS[(lang, student_is_right(row))]
     head = '"{\\"diagnosis\\": " str'
-    assert head in ANSWER_GRAMMAR
-    return ANSWER_GRAMMAR.replace(head, '"{\\"diagnosis\\": \\"' + opener + '" char+ "\\""', 1)
+    assert head in grammar
+    return grammar.replace(head, '"{\\"diagnosis\\": \\"' + opener + '" char+ "\\""', 1)
+
+
+# Начало и конец ответа одинаковы у всех записей, поэтому их не обязательно генерировать по токену.
+# JSON_PREFILL=1: начало `{"diagnosis": "` уходит в промпт как начатый ответ ассистента и считается
+# вместе с промптом одним пакетом, а генерация останавливается на `"}` без лишнего шага на конец текста.
+PREFILL_HEAD = '{"diagnosis": "'
+PREFILL_TAIL = '"}'
+
+
+def continuation_grammar(row: dict) -> str:
+    """Грамматика продолжения после PREFILL_HEAD: тот же ответ, но без уже записанного начала."""
+    grammar = answer_grammar(row)
+    plain = '"{\\"diagnosis\\": " str'
+    if plain in grammar:
+        return grammar.replace(plain, 'char+ "\\""', 1)
+    opened = '"{\\"diagnosis\\": \\"'
+    assert opened in grammar
+    return grammar.replace(opened, '"', 1)
 
 
 # JSON-схема того же ответа (запасной режим JSON_MODE=schema)
@@ -397,7 +416,12 @@ class LlamaCppBackend:
             # Qwen3.5 по умолчанию «думает» перед ответом; репетитору это не нужно
             "chat_template_kwargs": {"enable_thinking": False},
         }
-        if self.json_mode == "grammar":
+        prefill = self.json_mode == "grammar" and os.getenv("JSON_PREFILL", "0") == "1"
+        if prefill:
+            body["messages"].append({"role": "assistant", "content": PREFILL_HEAD})
+            body["grammar"] = continuation_grammar(row)
+            body["stop"] = [PREFILL_TAIL]
+        elif self.json_mode == "grammar":
             body["grammar"] = answer_grammar(row)
         elif self.json_mode == "schema":
             body["response_format"] = {"type": "json_schema", "json_schema": {
@@ -413,7 +437,16 @@ class LlamaCppBackend:
             left = self.timeout - (time.monotonic() - start)
             resp = self.session.post(self.url, timeout=max(left, 1.0), json=body)
         resp.raise_for_status()
-        return resp.json()["choices"][0]["message"]["content"]
+        choice = resp.json()["choices"][0]
+        content = choice["message"]["content"]
+        if prefill and isinstance(content, str):
+            # llama-server возвращает начатый ответ вместе с продолжением, а стоп-строку отрезает;
+            # при обрыве по max_tokens конец не дописываем
+            if not content.startswith(PREFILL_HEAD):
+                content = PREFILL_HEAD + content
+            if choice.get("finish_reason") == "stop" and not content.endswith(PREFILL_TAIL):
+                content += PREFILL_TAIL
+        return content
 
     def _ready_by(self, deadline: float) -> bool:
         while time.monotonic() < deadline:

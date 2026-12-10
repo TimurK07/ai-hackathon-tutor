@@ -34,7 +34,9 @@
 
 ## Состояние на 10 декабря (финал)
 
-Сдаётся **v3, Q4_K_M-E4 с урезанным словарём (релиз v1.1)**: LoRA на 2 000 задачах организаторов и 2 016 синтетических записях по 144 темам, с подсказкой о связи ответов (`--relation-hint`, в образе `RELATION_HINT=1`). Ноутбук обучения `timurk07/ai-tutor-qwen35-finetune-v3-feat`, ревизия `052bf43`, копия — `kaggle/train.ipynb`. Его `model-Q4_K_M-E4.gguf` (SHA-256 `20636ea4529b32da0359c551bab14a574270626860490ca5b28055f382d0451d`, он же `model.gguf` релиза v1.0) ноутбук `timurk07/ai-tutor-qwen35-vocab-trim` урезает до 82 048 токенов, копия — `kaggle/trim/trim.ipynb`. [Релиз v1.1](https://github.com/TimurK07/ai-hackathon-tutor/releases/tag/v1.1) с `model.gguf`, SHA-256 `69a9b794a6bc01426e7313ac011af8d1e4420416f53d402f8a8902766a039d8d`. [BENCH_REPORT.md](BENCH_REPORT.md) снят с этого релиза на коммите `47c98f9`: JSON и язык 100%, утечек 0, среднее 3,08 с, p95 4,24 с. На одном раннере v1.1 быстрее v1.0 на 16–24% по итоговому тексту, ответы совпадают в 290 из 292 задач. Как выбирали модель, квант и словарь — [docs/experiments.md](docs/experiments.md). llama-server запускается с `--cache-ram 0`: без этого он погибает от нехватки памяти примерно через 180 запросов.
+Сдаётся **v3, Q4_K_M-E4 с урезанным словарём (релиз v1.1)**: LoRA на 2 000 задачах организаторов и 2 016 синтетических записях по 144 темам, с подсказкой о связи ответов (`--relation-hint`, в образе `RELATION_HINT=1`). Ноутбук обучения `timurk07/ai-tutor-qwen35-finetune-v3-feat`, ревизия `052bf43`, копия — `kaggle/train.ipynb`. Его `model-Q4_K_M-E4.gguf` (SHA-256 `20636ea4529b32da0359c551bab14a574270626860490ca5b28055f382d0451d`, он же `model.gguf` релиза v1.0) ноутбук `timurk07/ai-tutor-qwen35-vocab-trim` урезает до 82 048 токенов, копия — `kaggle/trim/trim.ipynb`. [Релиз v1.1](https://github.com/TimurK07/ai-hackathon-tutor/releases/tag/v1.1) с `model.gguf`, SHA-256 `69a9b794a6bc01426e7313ac011af8d1e4420416f53d402f8a8902766a039d8d`. [BENCH_REPORT.md](BENCH_REPORT.md) снят с этого релиза на коммите `29b7ba6` (с `JSON_PREFILL=1` и `GOMP_SPINCOUNT=300000`): JSON и язык 100%, утечек 0, среднее 2,96 с, p95 3,92 с. На одном раннере v1.1 быстрее v1.0 на 16–24% по итоговому тексту, ответы совпадают в 290 из 292 задач. Как выбирали модель, квант и словарь — [docs/experiments.md](docs/experiments.md). llama-server запускается с `--cache-ram 0`: без этого он погибает от нехватки памяти примерно через 180 запросов. В образе также `JSON_PREFILL=1` (начало JSON идёт в промпт, итоговый текст быстрее на 4%) и `GOMP_SPINCOUNT=300000` (иначе libgomp на гибридных Intel усыпляет потоки на каждом шаге графа), проверка — `.github/workflows/prefill-ab.yml`.
+
+Проверены и не взяты (10 декабря, подробности в [docs/experiments.md](docs/experiments.md)): все матрицы в Q4_K (`kaggle/q4k/`, `.github/workflows/q4k-ab.yml`) дали +4,5% скорости, но испортили знакомую задачу по химии; n-граммная спекуляция и встроенный слой MTP Qwen3.5 на CPU замедляют ответ; закреплять грамматикой число шагов по вердикту не нужно: модель и так пишет 3 шага, если ученик ошибся, и 2, если прав.
 
 ## 3. Что уже сделано
 
@@ -44,6 +46,7 @@
   - страховка от утечек ([`app/leak.py`](app/leak.py));
   - шаблонный ответ на нужном языке при сбое или таймауте (25 с).
   - Опция `DIAGNOSIS_OPENER=1` (по умолчанию выключена) навязывает начало диагноза «Верно:»/«Ты …». На базовой модели она ухудшила прокси (19.1 → 13.3), на дообученной Q5 она ухудшила сходство во всех трёх проверенных открытых задачах, в которых обычная генерация выбирала другое начало.
+  - Опция `JSON_PREFILL=1` (в образе включена) передаёт начало `{"diagnosis": "` как начатый ответ ассистента и останавливает генерацию на `"}`; сервис дописывает начало и конец обратно. Генерация на 6 токенов на ответ короче, итоговый текст на x86 быстрее на 4%.
 - **Обучение** [`train/train.py`](train/train.py): LoRA r=64 на всех линейных слоях, 3 эпохи, lr 2e-4, cosine. Батч 2 × накопление 8, fp16, одна T4, лосс только по JSON-ответу.
   - Промпт тот же, что у сервиса (`app.tutor.build_messages`).
   - Перед обучением 2 пробных шага решают, включать ли ускоряющие ядра FLA (`--hub-kernels auto`).
@@ -193,6 +196,8 @@ gh release create v1.0 models/model.gguf --title "End Chain — model.gguf" \
 | `train/synth/` | генераторы синтетики, `python -m train.synth.build` |
 | `kaggle/train.ipynb`, `kaggle/variant.py` | ноутбук и создание его вариантов для фоновых запусков |
 | `train/trim_vocab.py`, `kaggle/trim/` | урезание словаря выходного слоя и Kaggle-ноутбук, который воспроизводит `model.gguf` v1.1 |
+| `kaggle/q4k/`, `.github/workflows/q4k-ab.yml` | эксперимент «все матрицы в Q4_K»: ноутбук сборки и A/B-проверка против v1.1 (вариант не взят) |
+| `.github/workflows/prefill-ab.yml` | A/B-проверка `JSON_PREFILL=1` и `GOMP_SPINCOUNT` на релизе v1.1 (обе настройки взяты) |
 | `scripts/eval_gguf.sh`, `scripts/proxy_score.py` | замер GGUF без Docker и прокси-оценка |
 | `Dockerfile`, `docker/entrypoint.sh` | образ решения: llama-server (`-np 1`, 4 потока) + uvicorn |
 | `data/` | `train.csv` 2000, `check.csv` 100, `synth_train.csv` 448, `synth_holdout.csv` 112 |
@@ -205,4 +210,5 @@ gh release create v1.0 models/model.gguf --title "End Chain — model.gguf" \
 - **Kaggle:** не больше 2 фоновых GPU-сессий одновременно; квота ~30 GPU-часов в неделю на аккаунт. Черновая (интерактивная) сессия теряет файлы при остановке.
 - **Docker:** базовый образ теперь собран под amd64 и arm64. Если локально закэширован старый образ только под amd64, сборка под arm64 падает с `no match for platform in manifest`: собирай с `--pull`. Docker Desktop занимает много RAM, при замерах вне Docker его лучше закрыть.
 - **Mac:** при нехватке памяти llama-server уходит в своп, и времена ответов становятся мусором. Перед замером проверь `sysctl vm.swapusage`.
+- **libgomp на гибридных Intel:** libgomp из GCC 14 в базовом образе на Intel 12–14 поколения и Core Ultra сама ставит `GOMP_SPINCOUNT=1`, потоки засыпают на каждом барьере графа, генерация медленнее на 10–45%. В `Dockerfile` задано `GOMP_SPINCOUNT=300000`, не убирай.
 - Быстрая проверка обработки ответов — `python3 -m unittest discover -s tests`. Локальные прогоны — `make check` для бэкенда `rule` и `bash scripts/eval_gguf.sh <gguf> --limit 5` для выбранных весов.
