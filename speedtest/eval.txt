@@ -1,3 +1,3 @@
 # тег файл sha256 [переменные сервиса]
-speedtest-2 v2s-Q5_K_M-E4.gguf d7d168422730750978b9c30fd0339c7e5dff1dfe31ada49e5c80b13d42b4ca91
-speedtest-2 v2s-Q4_K_M-E4.gguf 398730fe3bb239c95815f2367e8c6c729b48029212510f67a80b17d19077dfb2
+speedtest-2 v2f-Q5_K_M-E4.gguf 1d8572eed040b9797fe313ebe22d8c9bfcd49801270ec246e50f79b44497524d RELATION_HINT=1
+speedtest-2 v2f-Q4_K_M-E4.gguf e1aeaa4296082dc4fc203d5c86a5ed539d09e6296c30828e75156d90bf216d7d RELATION_HINT=1
