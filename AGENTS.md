@@ -34,7 +34,7 @@
 
 ## Состояние на 10 декабря (финал)
 
-Сдаётся **v3, Q4_K_M-E4**: LoRA на 2 000 задачах организаторов и 2 016 синтетических записях по 144 темам, с подсказкой о связи ответов (`--relation-hint`, в образе `RELATION_HINT=1`). Ноутбук `timurk07/ai-tutor-qwen35-finetune-v3-feat`, ревизия обучения `052bf43`, копия — `kaggle/train.ipynb`. [Релиз v1.0](https://github.com/TimurK07/ai-hackathon-tutor/releases/tag/v1.0) с `model.gguf`, SHA-256 `20636ea4529b32da0359c551bab14a574270626860490ca5b28055f382d0451d`. [BENCH_REPORT.md](BENCH_REPORT.md) снят с этого релиза на коммите `3f8dedc`: JSON и язык 100%, утечек 0, среднее 2,18 с, p95 3,01 с. Как выбирали модель и квант — [docs/experiments.md](docs/experiments.md). llama-server запускается с `--cache-ram 0`: без этого он погибает от нехватки памяти примерно через 180 запросов.
+Сдаётся **v3, Q4_K_M-E4 с урезанным словарём (релиз v1.1)**: LoRA на 2 000 задачах организаторов и 2 016 синтетических записях по 144 темам, с подсказкой о связи ответов (`--relation-hint`, в образе `RELATION_HINT=1`). Ноутбук обучения `timurk07/ai-tutor-qwen35-finetune-v3-feat`, ревизия `052bf43`, копия — `kaggle/train.ipynb`. Его `model-Q4_K_M-E4.gguf` (SHA-256 `20636ea4529b32da0359c551bab14a574270626860490ca5b28055f382d0451d`, он же `model.gguf` релиза v1.0) ноутбук `timurk07/ai-tutor-qwen35-vocab-trim` урезает до 82 048 токенов, копия — `kaggle/trim/trim.ipynb`. [Релиз v1.1](https://github.com/TimurK07/ai-hackathon-tutor/releases/tag/v1.1) с `model.gguf`, SHA-256 `69a9b794a6bc01426e7313ac011af8d1e4420416f53d402f8a8902766a039d8d`. [BENCH_REPORT.md](BENCH_REPORT.md) снят с этого релиза на коммите `47c98f9`: JSON и язык 100%, утечек 0, среднее 3,08 с, p95 4,24 с. На одном раннере v1.1 быстрее v1.0 на 16–24% по итоговому тексту, ответы совпадают в 290 из 292 задач. Как выбирали модель, квант и словарь — [docs/experiments.md](docs/experiments.md). llama-server запускается с `--cache-ram 0`: без этого он погибает от нехватки памяти примерно через 180 запросов.
 
 ## 3. Что уже сделано
 
@@ -192,6 +192,7 @@ gh release create v1.0 models/model.gguf --title "End Chain — model.gguf" \
 | `train/build_gguf.sh`, `train/calib_text.py` | GGUF и imatrix |
 | `train/synth/` | генераторы синтетики, `python -m train.synth.build` |
 | `kaggle/train.ipynb`, `kaggle/variant.py` | ноутбук и создание его вариантов для фоновых запусков |
+| `train/trim_vocab.py`, `kaggle/trim/` | урезание словаря выходного слоя и Kaggle-ноутбук, который воспроизводит `model.gguf` v1.1 |
 | `scripts/eval_gguf.sh`, `scripts/proxy_score.py` | замер GGUF без Docker и прокси-оценка |
 | `Dockerfile`, `docker/entrypoint.sh` | образ решения: llama-server (`-np 1`, 4 потока) + uvicorn |
 | `data/` | `train.csv` 2000, `check.csv` 100, `synth_train.csv` 448, `synth_holdout.csv` 112 |
@@ -202,6 +203,6 @@ gh release create v1.0 models/model.gguf --title "End Chain — model.gguf" \
 - **Kaggle, память T4:** словарь Qwen3.5 — 248 тыс. токенов, логиты огромные. Батч больше 2 даёт OOM.
 - **T4 не умеет bf16:** torch считает эмуляцию поддержкой. В `train.py` стоит `is_bf16_supported(including_emulation=False)`.
 - **Kaggle:** не больше 2 фоновых GPU-сессий одновременно; квота ~30 GPU-часов в неделю на аккаунт. Черновая (интерактивная) сессия теряет файлы при остановке.
-- **Docker:** базовый образ без arm64, тянуть нужно с `--platform linux/amd64`. Docker Desktop занимает много RAM, при замерах вне Docker его лучше закрыть.
+- **Docker:** базовый образ теперь собран под amd64 и arm64. Если локально закэширован старый образ только под amd64, сборка под arm64 падает с `no match for platform in manifest`: собирай с `--pull`. Docker Desktop занимает много RAM, при замерах вне Docker его лучше закрыть.
 - **Mac:** при нехватке памяти llama-server уходит в своп, и времена ответов становятся мусором. Перед замером проверь `sysctl vm.swapusage`.
 - Быстрая проверка обработки ответов — `python3 -m unittest discover -s tests`. Локальные прогоны — `make check` для бэкенда `rule` и `bash scripts/eval_gguf.sh <gguf> --limit 5` для выбранных весов.
