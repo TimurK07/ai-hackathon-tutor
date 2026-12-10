@@ -109,6 +109,11 @@ _RESULT_CUE = re.compile(
     r"(?:дұрыс\s+)?(?:жауап|жауабы|жауабың)|нәтиже(?:сі)?)\b\s*(?:[:=—–]\s*|-\s+)?"
 )
 _RESULT_NUMBER = re.compile(r"[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+|\s*/\s*\d+)?")
+# «x = 3» называет ответ, даже если число 3 есть в условии, например в (x − 3)².
+_ASSIGNED_NUMBER = re.compile(
+    r"(?<![\w.·*×/^])([a-zа-яё])\s*=\s*([+-]?\d+(?:\.\d+)?(?:\s*/\s*\d+)?)"
+    r"(?![\d.]*\d)(?!\s*[-+*/·×^]\s*[\w(])"
+)
 
 
 def reveals_result(text: str, correct_answer: str, task: str) -> bool:
@@ -127,4 +132,13 @@ def reveals_result(text: str, correct_answer: str, task: str) -> bool:
             match = _RESULT_NUMBER.match(tail)
             if match and _as_number(match.group()) == number:
                 return True
+    if number is not None:
+        task_norm = re.sub(r"\s*([=/])\s*", r"\1", normalize(task))
+        for m in _ASSIGNED_NUMBER.finditer(normalized):
+            if _as_number(m.group(2)) == number:
+                value = re.escape(m.group(2).replace(" ", ""))
+                # то же значение переменной уже задано условием: x = 3, x → −1, q < 128
+                given = rf"(?<![\w.]){re.escape(m.group(1))}\s*(?:=|→|->|<|>|≤|≥|<=|>=)\s*{value}(?![\d.]*\d)"
+                if not re.search(given, task_norm):
+                    return True
     return False
