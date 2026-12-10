@@ -192,6 +192,7 @@ gh release create v1.0 models/model.gguf --title "End Chain — model.gguf" \
 | `train/build_gguf.sh`, `train/calib_text.py` | GGUF и imatrix |
 | `train/synth/` | генераторы синтетики, `python -m train.synth.build` |
 | `kaggle/train.ipynb`, `kaggle/variant.py` | ноутбук и создание его вариантов для фоновых запусков |
+| `train/trim_vocab.py`, `kaggle/trim/` | урезание словаря выходного слоя и Kaggle-ноутбук, который воспроизводит `model.gguf` v1.1 |
 | `scripts/eval_gguf.sh`, `scripts/proxy_score.py` | замер GGUF без Docker и прокси-оценка |
 | `Dockerfile`, `docker/entrypoint.sh` | образ решения: llama-server (`-np 1`, 4 потока) + uvicorn |
 | `data/` | `train.csv` 2000, `check.csv` 100, `synth_train.csv` 448, `synth_holdout.csv` 112 |
@@ -202,6 +203,6 @@ gh release create v1.0 models/model.gguf --title "End Chain — model.gguf" \
 - **Kaggle, память T4:** словарь Qwen3.5 — 248 тыс. токенов, логиты огромные. Батч больше 2 даёт OOM.
 - **T4 не умеет bf16:** torch считает эмуляцию поддержкой. В `train.py` стоит `is_bf16_supported(including_emulation=False)`.
 - **Kaggle:** не больше 2 фоновых GPU-сессий одновременно; квота ~30 GPU-часов в неделю на аккаунт. Черновая (интерактивная) сессия теряет файлы при остановке.
-- **Docker:** базовый образ без arm64, тянуть нужно с `--platform linux/amd64`. Docker Desktop занимает много RAM, при замерах вне Docker его лучше закрыть.
+- **Docker:** базовый образ теперь собран под amd64 и arm64. Если локально закэширован старый образ только под amd64, сборка под arm64 падает с `no match for platform in manifest`: собирай с `--pull`. Docker Desktop занимает много RAM, при замерах вне Docker его лучше закрыть.
 - **Mac:** при нехватке памяти llama-server уходит в своп, и времена ответов становятся мусором. Перед замером проверь `sysctl vm.swapusage`.
 - Быстрая проверка обработки ответов — `python3 -m unittest discover -s tests`. Локальные прогоны — `make check` для бэкенда `rule` и `bash scripts/eval_gguf.sh <gguf> --limit 5` для выбранных весов.
