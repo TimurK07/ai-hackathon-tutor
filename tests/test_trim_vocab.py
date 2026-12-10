@@ -28,13 +28,8 @@ class AllowedTextTest(unittest.TestCase):
             self.assertTrue(allowed_text(text), text)
 
     def test_drops_other_scripts_and_long_latin(self):
-        for text in ["的", " international", "Hello", "мm", "((x", "مرحبا", " データ", "é", ""]:
+        for text in ["的", " international", "Hello", "мm", "((x", " current", "مرحبا", " データ", "é", ""]:
             self.assertFalse(allowed_text(text), text)
-
-    def test_long_latin_only_for_common_words(self):
-        self.assertTrue(allowed_text(" current", long_latin=True))
-        self.assertFalse(allowed_text(" current"))
-        self.assertFalse(allowed_text(" ток current", long_latin=True))
 
 
 class MergeTest(unittest.TestCase):

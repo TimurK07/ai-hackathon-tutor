@@ -9,8 +9,8 @@
    `data/train.csv` и `data/synth_train.csv` в том же шаблоне чата, что и при обучении;
 2. токены из русских и казахских букв, греческих букв, цифр, знаков и символов Юникода;
    латиница до четырёх букв подряд (формулы, единицы, переменные) с одним знаком перед
-   ней, как «(X»; латинские слова из первых 30 000 слияний BPE (частые английские слова
-   и код) и ключевые слова языков программирования из школьных задач;
+   ней, как «(X»; ключевые слова и частые имена из кода школьных задач. Длинных английских
+   слов в словаре нет, поэтому модель не может вставить их в русский или казахский ответ;
 3. 256 байтовых токенов и все служебные токены;
 4. «предки» всех оставленных токенов по слияниям BPE. Тогда токенизатор разбивает
    любой текст из оставленных токенов так же, как исходный.
@@ -52,7 +52,6 @@ GREEK = {chr(c) for c in range(0x391, 0x3CA) if unicodedata.category(chr(c)).sta
 LETTER_SIGNS = set("ⁿµℓÅΩ")
 # знаки препинания, символы, цифры, пробелы, диакритика, управляющие и невидимые символы
 SIGN_CATEGORIES = ("P", "S", "N", "Z", "M", "Cc", "Cf")
-COMMON_MERGES = 30_000
 MAX_LATIN_RUN = 4
 # Слова, которые встречаются в школьных задачах по информатике и физике длиннее
 # четырёх латинских букв: ключевые слова и функции Python, Pascal, C++, SQL, таблиц,
@@ -72,7 +71,8 @@ result total number numbers matrix value values key keys item items node nodes g
 path edge start stop step answer text name age data temp flag found left right mid low high
 fib fibonacci factorial binary decimal octal bits bytes byte word words line lines file files
 hello world test Python Pascal Basic Java JavaScript Excel HTML URL HTTP HTTPS Kbit Mbit Gbit
-Kbyte Mbyte Gbyte kHz MHz GHz kPa MPa kWh mmol
+Kbyte Mbyte Gbyte kHz MHz GHz kPa MPa kWh mmol counter length letters digits maximum minimum
+prime primes student students grade grades score scores price prices amount
 """.split()
 
 
@@ -105,11 +105,11 @@ def is_sign(ch: str) -> bool:
     return ch in LETTER_SIGNS or unicodedata.category(ch).startswith(SIGN_CATEGORIES)
 
 
-def allowed_text(text: str, long_latin: bool = False) -> bool:
-    """Русские и казахские слова, греческие буквы, знаки, символы и латиница.
+def allowed_text(text: str) -> bool:
+    """Русские и казахские слова, греческие буквы, знаки, символы и короткая латиница.
 
-    Латиница — одной последовательностью с не более чем одним знаком перед ней и без
-    кириллицы; длиннее четырёх букв только при `long_latin` (частые слова).
+    Латиница — одной последовательностью до четырёх букв, без кириллицы и с не более
+    чем одним знаком перед ней.
     """
     if not text:
         return False
@@ -128,7 +128,7 @@ def allowed_text(text: str, long_latin: bool = False) -> bool:
             return False
     if not latin:
         return True
-    if cyrillic or (longest > MAX_LATIN_RUN and not long_latin):
+    if cyrillic or longest > MAX_LATIN_RUN:
         return False
     stripped = text.lstrip(" ")
     head = 0
@@ -176,20 +176,21 @@ def select_tokens(tokens: list[str], types: list[int], merges: list[str],
     missing = sorted(t for t in data_tokens if t not in index)
     if missing:
         raise ValueError(f"токенов данных нет в словаре GGUF: {missing[:5]}")
-    common = {m.replace(" ", "", 1) for m in merges[:COMMON_MERGES]}
     kept = set(data_tokens)
     for token, kind in zip(tokens, types):
         if kind != NORMAL or len(token) == 1:
             kept.add(token)
-        elif (text := token_text(token)) is not None and allowed_text(text, token in common):
+        elif (text := token_text(token)) is not None and allowed_text(text):
             kept.add(token)
     parents = merge_parents(merges)
     kept = closure(kept, parents)
-    # Добиваем до кратного числа строк токенами, оба предка которых уже оставлены.
+    # Добиваем до кратного числа строк обрывками многобайтных символов (не текст), оба
+    # предка которых уже оставлены: модель репетитора их не выбирает.
     for token in tokens:
         if len(kept) % ROW_MULTIPLE == 0:
             break
-        if token not in kept and all(p in kept for p in parents.get(token, ())) and token in parents:
+        if (token not in kept and token in parents and token_text(token) is None
+                and all(p in kept for p in parents[token])):
             kept.add(token)
     if len(kept) % ROW_MULTIPLE:
         raise RuntimeError("не удалось выровнять число строк")
