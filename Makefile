@@ -27,8 +27,8 @@ docker-run:         ## запустить образ в лимитах ТЗ: 8 �
 docker-bench:       ## прогнать бенч против запущенного образа
 	$(PY) -m bench.run_bench --url http://localhost:8000 --csv data/check.csv
 
-docker-verify:       ## полный бенч модели команды в изолированном linux/amd64 контейнере
-	IMAGE="$(IMAGE)" bash scripts/verify_docker.sh
+docker-verify:       ## полный бенч модели команды в изолированном контейнере под архитектуру машины (или PLATFORM)
+	IMAGE="$(IMAGE)" PLATFORM="$(PLATFORM)" bash scripts/verify_docker.sh
 
 check:              ## быстрая проверка, что всё на месте
 	mkdir -p runs

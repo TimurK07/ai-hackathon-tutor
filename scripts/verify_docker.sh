@@ -14,6 +14,10 @@ case "$mode" in
 esac
 
 image=${IMAGE:-ai-tutor:dev}
+# Пусто — образ под архитектуру машины (amd64 или arm64), как у `make docker-build`;
+# PLATFORM=linux/amd64 — под amd64 (на другой архитектуре нужна эмуляция).
+platform_args=()
+[[ -z "${PLATFORM:-}" ]] || platform_args=(--platform "$PLATFORM")
 stage=$(mktemp -d "${TMPDIR:-/tmp}/tutor-bench.XXXXXX")
 net=""
 cid=""
@@ -23,14 +27,15 @@ cleanup() {
   rm -rf "$stage"
 }
 trap cleanup EXIT
-docker build --platform linux/amd64 --iidfile "$stage/image-id" -t "$image" .
+docker build ${platform_args[@]+"${platform_args[@]}"} --iidfile "$stage/image-id" -t "$image" .
 image=$(cat "$stage/image-id")
+image_platform=$(docker image inspect "$image" --format '{{.Os}}/{{.Architecture}}')
 image_bytes=$(docker image inspect "$image" --format '{{.Size}}')
 (( image_bytes <= 10000000000 )) || { echo "Образ занимает $image_bytes байт" >&2; exit 1; }
 
 net=$(docker network create --internal "tutor-$(basename "$stage")")
 start=$SECONDS
-cid=$(docker run -d --platform linux/amd64 --network "$net" --network-alias tutor \
+cid=$(docker run -d ${platform_args[@]+"${platform_args[@]}"} --network "$net" --network-alias tutor \
   --cpuset-cpus=0-3 --cpus=4 --memory=8g --memory-swap=8g \
   --read-only --tmpfs /tmp:size=512m -e "LLAMA_ARG_ENDPOINT_METRICS=$enable_metrics" "$image")
 until docker exec "$cid" curl -fsS --max-time 1 http://127.0.0.1:8000/health >/dev/null 2>&1; do
@@ -69,10 +74,10 @@ if [[ -n $(git status --porcelain -- app docker bench data prompts scripts Docke
 fi
 origin=$(git config --get remote.origin.url || true)
 # В базовом образе нет git. Передаём сведения о ревизии из каталога сборки.
-docker run --rm --platform linux/amd64 --network "$net" --user "$(id -u):$(id -g)" \
+docker run --rm ${platform_args[@]+"${platform_args[@]}"} --network "$net" --user "$(id -u):$(id -g)" \
   --read-only --tmpfs /tmp:size=64m -e PYTHONDONTWRITEBYTECODE=1 \
   -e "BENCH_COMMIT=$revision" -e "BENCH_REPOSITORY=$origin" \
-  -e "BENCH_SERVICE_LIMITS=linux/amd64, 4 CPU, 8 ГиБ, изолированная сеть, read-only, /tmp 512 МиБ" \
+  -e "BENCH_SERVICE_LIMITS=$image_platform, 4 CPU, 8 ГиБ, изолированная сеть, read-only, /tmp 512 МиБ" \
   -e "NO_PROXY=tutor,127.0.0.1,localhost" -e "no_proxy=tutor,127.0.0.1,localhost" \
   --volume "$stage:/work" --volume "$root/bench:/work/bench:ro" \
   --volume "$root/app:/work/app:ro" --volume "$root/prompts:/work/prompts:ro" \
