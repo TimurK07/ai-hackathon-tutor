@@ -13,6 +13,9 @@ out=${1:?укажите каталог для результатов}; shift
 csvs=${EVAL_CSVS:-"data/synth_holdout.csv docs/transfer-evaluation.csv data/check.csv"}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
+# Процессор раннера: на новых темах ответы зависят от него (другие SIMD-ядра дают
+# другие округления, и жадный выбор токена иногда меняется), а скорость тем более.
+{ lscpu 2>/dev/null || sysctl -n machdep.cpu.brand_string; } | grep -m1 -iE "model name|apple|intel|amd" > "$out/cpu.txt" || true
 
 net=$(docker network create --internal "tutor-eval-$$")
 cid=""
