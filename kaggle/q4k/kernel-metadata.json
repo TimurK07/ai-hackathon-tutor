@@ -1,0 +1,16 @@
+{
+  "id": "timurk07/ai-tutor-qwen35-q4k",
+  "title": "ai-tutor-qwen35-q4k",
+  "code_file": "q4k.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": [
+    "timurk07/ai-tutor-qwen35-finetune-v3-feat"
+  ],
+  "model_sources": []
+}
