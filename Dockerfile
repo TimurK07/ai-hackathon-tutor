@@ -17,6 +17,11 @@ RUN chmod +x /entrypoint.sh
 
 # FEWSHOT_K=0: дообученная модель знает формат сама, few-shot только удлиняет промпт
 # и замедляет ответ. JSON_MODE=grammar: генерация по строгой грамматике, JSON всегда корректный.
+# JSON_PREFILL=1: начало ответа {"diagnosis": " идёт в промпт как начатый ответ, генерация
+# останавливается на "}, сервис дописывает начало и конец обратно.
+# GOMP_SPINCOUNT=300000 — обычное ожидание потока OpenMP на барьере перед сном. libgomp из GCC 14
+# в базовом образе на гибридных Intel (12–14 поколение, Core Ultra) сам ставит 1, и потоки засыпают
+# на каждом барьере графа (llama.cpp #31516). На остальных процессорах 300000 и так по умолчанию.
 ENV TUTOR_BACKEND=llamacpp \
     MODEL_PATH=/srv/tutor/models/model.gguf \
     LLAMA_URL=http://127.0.0.1:8081 \
@@ -25,6 +30,8 @@ ENV TUTOR_BACKEND=llamacpp \
     JSON_MODE=grammar \
     MAX_NEW_TOKENS=384 \
     RELATION_HINT=1 \
+    JSON_PREFILL=1 \
+    GOMP_SPINCOUNT=300000 \
     PYTHONDONTWRITEBYTECODE=1
 
 EXPOSE 8000
